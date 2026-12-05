@@ -1003,6 +1003,12 @@ class Production(
 
     age_rating = models.SmallIntegerField(null=True, blank=True)
     facebook_event = models.CharField(max_length=255, null=True, blank=True)
+    digital_programme_link = models.URLField(
+        max_length=2048,
+        null=True,
+        blank=True,
+        help_text="External link to the production's digital programme",
+    )
 
     contact_email = models.EmailField(null=True, blank=True)
 
