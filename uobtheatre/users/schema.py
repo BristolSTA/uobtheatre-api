@@ -98,13 +98,18 @@ class TurnstileWithBypassMixin(TurnstileMixin):
         """
         Intercepts the mutation to validate the turnstile token before proceeding.
         """
-        # Check for bypass token
-        bypass_token = inputs.get("turnstile_bypass_token")
-        if bypass_token is not None and secrets.compare_digest(
-            bypass_token, settings.TURNSTILE_BYPASS_TOKEN
+        # Always remove the bypass token, so the wrapped mutation never sees it
+        bypass_token = inputs.pop("turnstile_bypass_token", None)
+        expected_token = settings.TURNSTILE_BYPASS_TOKEN
+        # A blank or unset setting disables the bypass entirely
+        if (
+            bypass_token
+            and expected_token
+            and secrets.compare_digest(
+                bypass_token.encode(), expected_token.encode()
+            )
         ):
-            inputs.pop("turnstile_bypass_token")
-            inputs.pop("turnstile_token")
+            inputs.pop("turnstile_token", None)
             return super(TurnstileMixin, cls).mutate(root, info, **inputs)
         return super().mutate(root, info, **inputs)
 
