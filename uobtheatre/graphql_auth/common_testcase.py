@@ -145,6 +145,7 @@ class CommonTestCase(GraphQLTestCase, metaclass=TestCaseMeta):
             rf"\b({'|'.join(turnstile_mutations)})\(\s*([^)]*?)\)",
             add_turnstile_token,
             query,
+            count=1,
             flags=re.DOTALL,
         )
 
@@ -292,7 +293,6 @@ class CommonTestCase(GraphQLTestCase, metaclass=TestCaseMeta):
 
     def get_response_result(self, response) -> dict[str, Any]:
         data = json.loads(response.content.decode()).get("data", {})
-        print(f"Response data: {data}")
         if self.RESPONSE_RESULT_KEY in data:
             return data[self.RESPONSE_RESULT_KEY]
 
