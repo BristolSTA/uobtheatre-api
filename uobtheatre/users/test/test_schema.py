@@ -265,6 +265,75 @@ def test_turnstile_incorrect_bypass(gql_client):
     }
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "configured_bypass, sent_bypass",
+    [
+        ("PASSWORD", '"PASSWORDINCORRECT"'),  # wrong bypass token
+        ("PASSWORD", "null"),  # frontend sends a null variable
+        (None, '"anything"'),  # bypass not configured on this deployment
+        ("PASSWORD", '"pässwörd"'),  # non-ASCII bypass token
+    ],
+)
+def test_turnstile_bypass_falls_back_to_valid_turnstile_token(
+    gql_client, configured_bypass, sent_bypass
+):
+    user = UserFactory(email="test@email.com", first_name="James")
+    user.set_password("strongpassword")
+    user.save()
+    UserStatus.objects.update_or_create(user=user, defaults={"verified": True})
+
+    with override_settings(TURNSTILE_BYPASS_TOKEN=configured_bypass), patch(
+        "uobtheatre.users.schema.validate"
+    ) as mock_validate:
+        mock_validate.return_value.success = True
+        response = gql_client.execute(f"""
+            mutation {{
+                login(
+                    email: "test@email.com"
+                    password: "strongpassword"
+                    turnstileToken: "valid-token"
+                    turnstileBypassToken: {sent_bypass}
+                ) {{
+                    success
+                    token
+                }}
+            }}
+            """)
+
+    mock_validate.assert_called_once_with("valid-token")
+    assert not response.get("errors"), response
+    assert response["data"]["login"]["success"] is True
+    assert response["data"]["login"]["token"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("configured_bypass", ["", None])
+def test_turnstile_bypass_disabled_when_setting_blank(
+    gql_client, configured_bypass
+):
+    with override_settings(TURNSTILE_BYPASS_TOKEN=configured_bypass), patch(
+        "uobtheatre.users.schema.validate"
+    ) as mock_validate:
+        mock_validate.return_value.success = False
+        mock_validate.return_value.error_codes = ["rejected"]
+        response = gql_client.execute("""
+            mutation {
+                login(
+                    email: "test@email.com"
+                    password: "strongpassword"
+                    turnstileToken: ""
+                    turnstileBypassToken: ""
+                ) {
+                    success
+                }
+            }
+            """)
+
+    mock_validate.assert_called_once()
+    assert response["data"]["login"]["success"] is False
+
+
 @override_settings(TURNSTILE_SECRET="2x0000000000000000000000000000000AA")
 @pytest.mark.django_db
 def test_turnstile_rejection(gql_client):
