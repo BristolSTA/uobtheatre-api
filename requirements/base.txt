@@ -80,4 +80,3 @@ types-pytz==2025.2.0.20250809
 celery==5.6.3
 django-celery-results==2.6.0
 redis==8.1.0
-django-cachalot==2.9.0
