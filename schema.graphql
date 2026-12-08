@@ -1487,30 +1487,11 @@ type Mutation {
   """
   verifyAccount(token: String!): VerifyAccount
 
-  """
-  Sends activation email.
-  
-  It is called resend because theoretically
-  the first activation email was sent when
-  the user registered.
-  
-  If there is no user with the requested email,
-  a successful response is returned.
-  """
-  resendActivationEmail(email: String!): ResendActivationEmail
+  """Resends an activation email with Turnstile verification."""
+  resendActivationEmail(turnstileToken: String!, email: String!): ResendActivationEmailTurnstile
 
-  """
-  Send password reset email.
-  
-  For non verified users, send an activation
-  email instead.
-  
-  Accepts both primary and secondary email.
-  
-  If there is no user with the requested email,
-  a successful response is returned.
-  """
-  sendPasswordResetEmail(email: String!): SendPasswordResetEmail
+  """Sends a password reset email with Turnstile verification."""
+  sendPasswordResetEmail(turnstileToken: String!, email: String!): SendPasswordResetTurnstile
 
   """
   Change user password without old password.
@@ -1606,20 +1587,8 @@ type Mutation {
   """
   removeSecondaryEmail(password: String!): RemoveSecondaryEmail
 
-  """
-  Obtain JSON web token for given user.
-  
-  Allow to perform login with different fields,
-  and secondary email if set. The fields are
-  defined on settings.
-  
-  Not verified users can login by default. This
-  can be changes on settings.
-  
-  If user is archived, make it unarchive and
-  return `unarchiving=True` on output.
-  """
-  login(password: String!, email: String): ObtainJSONWebToken
+  """Logs in a user with Turnstile verification."""
+  login(turnstileBypassToken: String, turnstileToken: String!, password: String!, email: String): LoginTurnstile
 
   """
   Same as `grapgql_jwt` implementation,
@@ -1939,33 +1908,14 @@ type VerifyAccount {
   errors: [GQLErrorUnion!]
 }
 
-"""
-Sends activation email.
-
-It is called resend because theoretically
-the first activation email was sent when
-the user registered.
-
-If there is no user with the requested email,
-a successful response is returned.
-"""
-type ResendActivationEmail {
+"""Resends an activation email with Turnstile verification."""
+type ResendActivationEmailTurnstile {
   success: Boolean!
   errors: [GQLErrorUnion!]
 }
 
-"""
-Send password reset email.
-
-For non verified users, send an activation
-email instead.
-
-Accepts both primary and secondary email.
-
-If there is no user with the requested email,
-a successful response is returned.
-"""
-type SendPasswordResetEmail {
+"""Sends a password reset email with Turnstile verification."""
+type SendPasswordResetTurnstile {
   success: Boolean!
   errors: [GQLErrorUnion!]
 }
@@ -2096,20 +2046,8 @@ type RemoveSecondaryEmail {
   errors: [GQLErrorUnion!]
 }
 
-"""
-Obtain JSON web token for given user.
-
-Allow to perform login with different fields,
-and secondary email if set. The fields are
-defined on settings.
-
-Not verified users can login by default. This
-can be changes on settings.
-
-If user is archived, make it unarchive and
-return `unarchiving=True` on output.
-"""
-type ObtainJSONWebToken {
+"""Logs in a user with Turnstile verification."""
+type LoginTurnstile {
   payload: GenericScalar
   refreshExpiresIn: Int
   success: Boolean!
