@@ -364,3 +364,36 @@ def test_delete_discount_requirement_mutation(gql_client, with_permission):
         assert (
             DiscountRequirement.objects.count() == 0 if with_permission else 1
         )
+
+
+@pytest.mark.django_db
+def test_discount_mutations_denied_for_discount_without_performances(
+    gql_client,
+):
+    discount = DiscountFactory()  # linked to no performance
+    requirement = DiscountRequirementFactory(discount=discount)
+    gql_client.login()
+
+    response = gql_client.execute(
+        """
+        mutation {
+          deleteDiscount(id: "%s") { success }
+          deleteDiscountRequirement(id: "%s") { success }
+          discountRequirement(input: { discount: "%s", number: 2, concessionType: "%s" }) { success }
+        }
+    """
+        % (
+            to_global_id("DiscountNode", discount.id),
+            to_global_id("DiscountRequirementNode", requirement.id),
+            to_global_id("DiscountNode", discount.id),
+            to_global_id("ConcessionTypeNode", ConcessionTypeFactory().id),
+        )
+    )
+
+    assert response["data"] == {
+        "deleteDiscount": {"success": False},
+        "deleteDiscountRequirement": {"success": False},
+        "discountRequirement": {"success": False},
+    }
+    assert Discount.objects.filter(pk=discount.pk).exists()
+    assert discount.requirements.count() == 1

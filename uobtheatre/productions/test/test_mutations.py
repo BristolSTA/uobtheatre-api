@@ -1572,3 +1572,18 @@ def test_delete_performance_seat_group_mutation(gql_client):
             response["data"]["deletePerformanceSeatGroup"]["success"] is True
         )
         assert PerformanceSeatGroup.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_delete_performance_seat_group_mutation_unauthorized(gql_client):
+    psg = PerformanceSeatingFactory()
+    response = gql_client.login().execute("""
+        mutation {
+          deletePerformanceSeatGroup(id: "%s") {
+            success
+          }
+        }
+    """ % (to_global_id("PerformanceSeatGroup", psg.id),))
+
+    assert response["data"]["deletePerformanceSeatGroup"]["success"] is False
+    assert PerformanceSeatGroup.objects.filter(pk=psg.pk).exists()

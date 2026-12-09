@@ -1155,6 +1155,6 @@ class Production(
             ),
             "sales": ("change_production", "force_change_production"),
             "comp_tickets": ("change_production", "force_change_production"),
-            "approve_production": ("approve_production"),
-            "modify_booking_accessibility": ("modify_booking_accessibility"),
+            "approve_production": ("approve_production",),
+            "modify_booking_accessibility": ("modify_booking_accessibility",),
         }
