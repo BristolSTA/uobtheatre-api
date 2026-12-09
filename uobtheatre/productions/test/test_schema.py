@@ -72,6 +72,7 @@ def test_productions_schema(gql_client):
                 }
                 description
                 facebookEvent
+                digitalProgrammeLink
                 featuredImage {
                   url
                 }
@@ -151,6 +152,7 @@ def test_productions_schema(gql_client):
                             },
                             "description": production.description,
                             "facebookEvent": production.facebook_event,
+                            "digitalProgrammeLink": production.digital_programme_link,
                             "featuredImage": {
                                 "url": production.featured_image.file.url,
                             },

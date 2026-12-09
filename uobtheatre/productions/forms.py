@@ -86,6 +86,7 @@ class ProductionForm(MutationForm):
             "featured_image",
             "age_rating",
             "facebook_event",
+            "digital_programme_link",
             "contact_email",
             "production_alert",
         )

@@ -103,6 +103,7 @@ type Query {
     status: ProductionsProductionStatusChoices
     ageRating: Int
     facebookEvent: String
+    digitalProgrammeLink: String
     contactEmail: String
     contentWarnings: ID
     productionAlert: String
@@ -614,6 +615,9 @@ type ProductionNode implements Node {
   status: ProductionsProductionStatusChoices!
   ageRating: Int
   facebookEvent: String
+
+  """External link to the production's digital programme"""
+  digitalProgrammeLink: String
   contactEmail: String
   contentWarnings: [ProductionContentWarningNode!]
   productionAlert: String
@@ -727,6 +731,7 @@ type VenueNode implements Node {
     status: ProductionsProductionStatusChoices
     ageRating: Int
     facebookEvent: String
+    digitalProgrammeLink: String
     contactEmail: String
     contentWarnings: ID
     productionAlert: String
@@ -763,6 +768,7 @@ type VenueNode implements Node {
     status: ProductionsProductionStatusChoices
     ageRating: Int
     facebookEvent: String
+    digitalProgrammeLink: String
     contactEmail: String
     contentWarnings: ID
     productionAlert: String
@@ -927,6 +933,7 @@ type SocietyNode implements Node {
     status: ProductionsProductionStatusChoices
     ageRating: Int
     facebookEvent: String
+    digitalProgrammeLink: String
     contactEmail: String
     contentWarnings: ID
     productionAlert: String
@@ -2349,6 +2356,9 @@ input ProductionMutationInput {
   featuredImage: ID
   ageRating: Int
   facebookEvent: String
+
+  """External link to the production's digital programme"""
+  digitalProgrammeLink: String
   contactEmail: String
   productionAlert: String
 
