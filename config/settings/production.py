@@ -11,6 +11,8 @@ CORS_ALLOWED_ORIGINS = [
     "https://bristolsta.com",
     "https://staging.bristolsta.com",
 ]
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
 
 # Site
 # https://docs.djangoproject.com/en/5.2/ref/settings/#allowed-hosts

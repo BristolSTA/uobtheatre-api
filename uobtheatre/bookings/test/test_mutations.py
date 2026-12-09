@@ -2790,7 +2790,7 @@ def test_uncheck_in_booking_incorrect_performance(gql_client):
                 "errors": [
                     {
                         "__typename": "FieldError",
-                        "message": "The booking performance does not match the given performance.",
+                        "message": "This booking does not exist for the given performance.",
                     }
                 ],
             }
@@ -3031,3 +3031,31 @@ def test_past_production_accessibility_denied(gql_client):
         ]
         == "You do not have permission to modify the accessibility information for this booking"
     )
+
+
+@pytest.mark.django_db
+def test_check_in_booking_hides_whether_reference_exists(gql_client):
+    performance = PerformanceFactory()
+    other_booking = BookingFactory(status=Payable.Status.PAID)
+    gql_client.login()
+    assign_perm(
+        "productions.boxoffice", gql_client.user, performance.production
+    )
+
+    request = """
+        mutation {
+          checkInBooking(bookingReference: "%s", performance: "%s", tickets: []) {
+            errors { ... on FieldError { message } ... on NonFieldError { message } }
+          }
+        }
+    """
+    performance_id = to_global_id("PerformanceNode", performance.id)
+    real = gql_client.execute(
+        request % (other_booking.reference, performance_id)
+    )
+    fake = gql_client.execute(request % ("NOTAREF", performance_id))
+
+    assert real == fake
+    assert real["data"]["checkInBooking"]["errors"] == [
+        {"message": "This booking does not exist for the given performance."}
+    ]

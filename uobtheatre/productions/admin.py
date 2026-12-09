@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
 from django.contrib.admin.options import ModelAdmin, TabularInline
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path
@@ -111,12 +112,19 @@ class PerformanceAdmin(DangerousAdminConfirmMixin, ModelAdmin):
 
     def get_urls(self):
         urls = super().get_urls()
-        return [path("email/<str:ids>/", self.send_email_view)] + urls
+        return [
+            path(
+                "email/<str:ids>/",
+                self.admin_site.admin_view(self.send_email_view),
+            )
+        ] + urls
 
     def send_email_view(self, request, ids):
         """
         View to send an email to users in a performances
         """
+        if not self.has_change_permission(request):
+            raise PermissionDenied
         ids = map(int, ids.split(","))
         performances = Performance.objects.filter(pk__in=ids)
         users = list(performances.booked_users())
