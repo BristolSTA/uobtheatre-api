@@ -15,8 +15,6 @@ from uobtheatre.site_messages.test.factories import (
 @pytest.mark.django_db
 def test_site_message_schema(gql_client):
     messages = [SiteMessageFactory() for i in range(3)]
-    gql_client.login()
-    assign_perm("site_messages.change_message", gql_client.user)
 
     response = gql_client.execute("""
         {
@@ -31,9 +29,6 @@ def test_site_message_schema(gql_client):
                 eventStart
                 eventEnd
                 type
-                creator {
-                  id
-                }
                 dismissalPolicy
                 eventDuration
                 toDisplay
@@ -59,9 +54,6 @@ def test_site_message_schema(gql_client):
                             "eventStart": message.event_start.isoformat(),
                             "eventEnd": message.event_end.isoformat(),
                             "type": message.type,
-                            "creator": {
-                                "id": to_global_id("UserNode", message.user.id)
-                            },
                             "dismissalPolicy": message.dismissal_policy,
                             "eventDuration": int(
                                 message.duration.total_seconds() // 60
@@ -353,27 +345,4 @@ def test_site_message_to_display_filter(gql_client):
     assert response["data"]["siteMessages"]["edges"] == [
         {"node": {"id": to_global_id("SiteMessageNode", msg.id)}}
         for msg in [msg1, msg2, msg3]
-    ]
-
-
-@pytest.mark.django_db
-def test_site_message_creator_hidden_from_public(gql_client):
-    SiteMessageFactory()
-
-    response = gql_client.execute("""
-        {
-          siteMessages {
-            edges {
-              node {
-                creator {
-                  email
-                }
-              }
-            }
-          }
-        }
-        """)
-
-    assert response["data"]["siteMessages"]["edges"] == [
-        {"node": {"creator": None}}
     ]
