@@ -1558,3 +1558,17 @@ def test_user_cannot_see_production_with_old_ticket():
     BookingFactory(user=user, performance=performance)
 
     assert production not in Production.objects.user_can_see(user)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "permission", ["approve_production", "modify_booking_accessibility"]
+)
+def test_production_single_permission_is_assignable(permission):
+    production = ProductionFactory()
+    user = UserFactory()
+    assign_perm(permission, user, production)
+
+    nodes = production.available_permissions_for_user(user)
+
+    assert next(n for n in nodes if n.name == permission).user_can_assign

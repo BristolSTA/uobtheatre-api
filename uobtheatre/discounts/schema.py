@@ -125,9 +125,13 @@ class DeleteDiscountMutation(ModelDeletionMutation):
     @classmethod
     def authorize_request(cls, root, info, **inputs):
         discount = cls.get_instance(inputs["id"])
-        for performance in discount.performances.prefetch_related(
-            "production"
-        ).all():
+        performances = discount.performances.prefetch_related("production")
+        # With no performances the loop below would allow anyone
+        if not performances.exists():
+            raise AuthorizationException(
+                "You cannot change a discount that is not linked to any performance"
+            )
+        for performance in performances:
             if not EditProduction.user_has_for(
                 info.context.user, performance.production
             ):
@@ -161,6 +165,12 @@ class DiscountRequirementMutation(SafeFormMutation, AuthRequiredMixin):
                 new_discount.performances.prefetch_related("production").all()
             )
 
+        # With no performances the loop below would allow anyone
+        if not all_performances:
+            raise AuthorizationException(
+                "You cannot change a discount that is not linked to any performance"
+            )
+
         # Authorize user on all of the performance's productions
         for performance in all_performances:
             if not EditProduction.user_has_for(
@@ -180,9 +190,15 @@ class DeleteDiscountRequirementMutation(ModelDeletionMutation):
     @classmethod
     def authorize_request(cls, root, info, **inputs):
         instance = cls.get_instance(inputs["id"])
-        for performance in instance.discount.performances.prefetch_related(
+        performances = instance.discount.performances.prefetch_related(
             "production"
-        ).all():
+        )
+        # With no performances the loop below would allow anyone
+        if not performances.exists():
+            raise AuthorizationException(
+                "You cannot change a discount that is not linked to any performance"
+            )
+        for performance in performances:
             if not EditProduction.user_has_for(
                 info.context.user, performance.production
             ):

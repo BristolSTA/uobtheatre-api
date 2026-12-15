@@ -382,22 +382,23 @@ class CheckInBooking(AuthRequiredMixin, SafeMutation):
         cls, _, info, booking_reference, tickets, performance
     ):
         performance = Performance.objects.get(id=performance)
-        booking = Booking.objects.get(reference=booking_reference)
 
-        # check if the booking pertains to the correct performance
-        if booking.performance != performance:
-            raise GQLException(
-                field="performance",
-                message="The booking performance does not match the given performance.",
-            )
-            # raise booking performance does not match performance given
-
-        # Check user has permission to check in this booking
+        # Check user has permission to check in bookings for this production
         if not info.context.user.has_perm(
             "productions.boxoffice", performance.production
         ):
             raise AuthorizationException(
                 message="You do not have permission to check in this booking.",
+            )
+
+        # Same error for unknown and other-performance references, so they can't be told apart
+        booking = Booking.objects.filter(
+            reference=booking_reference, performance=performance
+        ).first()
+        if not booking:
+            raise GQLException(
+                field="performance",
+                message="This booking does not exist for the given performance.",
             )
 
         # Check the booking has been paid for
@@ -478,22 +479,22 @@ class UnCheckInBooking(AuthRequiredMixin, SafeMutation):
         cls, _, info, booking_reference, tickets, performance
     ):
         performance = Performance.objects.get(id=performance)
-        booking = Booking.objects.get(reference=booking_reference)
 
-        # check if the booking pertains to the correct performance
-        if booking.performance != performance:
-            # raise booking performance does not match performance given
-            raise GQLException(
-                field="performance",
-                message="The booking performance does not match the given performance.",
-            )
-
-        # Check user has permission to check in this booking
         if not info.context.user.has_perm(
             "productions.boxoffice", performance.production
         ):
             raise AuthorizationException(
                 message="You do not have permission to uncheck in this booking.",
+            )
+
+        # Same error for unknown and other-performance references, so they can't be told apart
+        booking = Booking.objects.filter(
+            reference=booking_reference, performance=performance
+        ).first()
+        if not booking:
+            raise GQLException(
+                field="performance",
+                message="This booking does not exist for the given performance.",
             )
 
         ticket_objects = list(map(lambda ticket: ticket.to_ticket(), tickets))

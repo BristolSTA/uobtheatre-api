@@ -316,10 +316,11 @@ class DeletePerformanceSeatGroupMutation(ModelDeletionMutation):
     @classmethod
     def authorize_request(cls, root, info, **inputs):
         instance = cls.get_instance(inputs["id"])
-        return EditProduction.user_has_for(
+        if not EditProduction.user_has_for(
             info.context.user,
             instance.performance.production,
-        )
+        ):
+            raise AuthorizationException
 
     class Meta:
         model = PerformanceSeatGroup

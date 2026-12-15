@@ -155,6 +155,9 @@ class SiteMessageNode(DjangoObjectType):
         return self.to_display
 
     def resolve_creator(self, info):
+        # Creators are staff: hide their details from the public
+        if not info.context.user.has_perm("site_messages.change_message"):
+            return None
         return self.user
 
     class Meta:

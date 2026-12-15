@@ -31,7 +31,6 @@ class SocietyNode(PermissionsMixin, DjangoObjectType):
             "banner",
             "website",
             "contact",
-            "members",
             "productions",
             "permissions",
             "su_status",
