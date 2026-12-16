@@ -17,6 +17,7 @@ import uobtheatre.reports.schema as reports_schema
 import uobtheatre.site_messages.mutations as site_messages_mutations
 import uobtheatre.site_messages.schema as site_messages_schema
 import uobtheatre.societies.schema as societies_schema
+import uobtheatre.tickets.mutations as tickets_mutations
 import uobtheatre.users.schema as users_schema
 import uobtheatre.venues.schema as venues_schema
 
@@ -44,6 +45,7 @@ class Mutation(
     payments_mutations.Mutation,
     productions_mutations.Mutation,
     discounts_schema.Mutation,
+    tickets_mutations.Mutation,
     finance_mutations.Mutation,
     site_messages_mutations.Mutation,
     graphene.ObjectType,

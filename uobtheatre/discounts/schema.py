@@ -4,20 +4,8 @@ from django.db.models.aggregates import Sum
 from graphene import relay
 from graphene_django import DjangoListField, DjangoObjectType
 
-from uobtheatre.discounts.abilities import (
-    CreateConcessionType,
-    ModifyConcessionType,
-)
-from uobtheatre.discounts.forms import (
-    ConcessionTypeForm,
-    DiscountForm,
-    DiscountRequirementForm,
-)
-from uobtheatre.discounts.models import (
-    ConcessionType,
-    Discount,
-    DiscountRequirement,
-)
+from uobtheatre.discounts.forms import DiscountForm, DiscountRequirementForm
+from uobtheatre.discounts.models import Discount, DiscountRequirement
 from uobtheatre.productions.abilities import EditProduction
 from uobtheatre.utils.exceptions import AuthorizationException
 from uobtheatre.utils.filters import FilterSet
@@ -28,14 +16,14 @@ from uobtheatre.utils.schema import (
 )
 
 
-class ConcessionTypeNode(DjangoObjectType):
-    class Meta:
-        model = ConcessionType
-        interfaces = (relay.Node,)
-        fields = ("name", "description")
-
-
 class DiscountRequirementNode(DjangoObjectType):
+    ticket_type = graphene.Field(
+        "uobtheatre.tickets.schema.TicketTypeNode", required=True
+    )
+
+    def resolve_ticket_type(self, info):
+        return self.ticket_type
+
     class Meta:
         model = DiscountRequirement
         interfaces = (relay.Node,)
@@ -75,19 +63,6 @@ class DiscountNode(DjangoObjectType):
         interfaces = (relay.Node,)
         filterset_class = DiscountFilter
         fields = "__all__"
-
-
-class ConcessionTypeMutation(SafeFormMutation, AuthRequiredMixin):
-    class Meta:
-        form_class = ConcessionTypeForm
-        create_ability = CreateConcessionType
-        update_ability = ModifyConcessionType
-
-
-class DeleteConcessionTypeMutation(ModelDeletionMutation):
-    class Meta:
-        model = ConcessionType
-        ability = ModifyConcessionType
 
 
 class DiscountMutation(SafeFormMutation, AuthRequiredMixin):
@@ -212,9 +187,6 @@ class DeleteDiscountRequirementMutation(ModelDeletionMutation):
 
 class Mutation(graphene.ObjectType):
     """Discount mutations"""
-
-    concession_type = ConcessionTypeMutation.Field()
-    delete_concession_type = DeleteConcessionTypeMutation.Field()
 
     discount = DiscountMutation.Field()
     delete_discount = DeleteDiscountMutation.Field()

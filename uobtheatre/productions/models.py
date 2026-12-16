@@ -1,6 +1,5 @@
 # pylint: disable=too-many-public-methods,too-many-lines
 import datetime
-import math
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from autoslug import AutoSlugField
@@ -10,7 +9,6 @@ from django.db import models
 from django.db.models import Max, Min, Q, Sum
 from django.db.models.query import QuerySet
 from django.utils import timezone
-from django.utils.functional import cached_property
 from guardian.shortcuts import get_objects_for_user
 
 from uobtheatre.fields import TipTapTextField
@@ -19,8 +17,8 @@ from uobtheatre.payments.exceptions import CantBeRefundedException
 from uobtheatre.payments.models import Transaction
 from uobtheatre.payments.payables import Payable
 from uobtheatre.productions.exceptions import (
-    InvalidConcessionTypeException,
     InvalidSeatGroupException,
+    InvalidTicketOfferException,
     NotEnoughCapacityException,
 )
 from uobtheatre.productions.tasks import refund_performance
@@ -42,7 +40,8 @@ from uobtheatre.utils.validators import (
 from uobtheatre.venues.models import SeatGroup, Venue
 
 if TYPE_CHECKING:
-    from uobtheatre.bookings.models import ConcessionType, TicketQuerySet
+    from uobtheatre.bookings.models import Booking, Ticket, TicketQuerySet
+    from uobtheatre.tickets.models import TicketOffer, TicketType
 
 
 class CrewRole(models.Model):
@@ -312,7 +311,7 @@ class Performance(
             ]
         )
         & RelatedObjectsValidator(attribute="seat_groups", min_number=1)
-        & RelatedObjectsValidator(attribute="discounts", min_number=1)
+        & RelatedObjectsValidator(attribute="ticket_offers", min_number=1)
     )
 
     objects = PerformanceManager()
@@ -560,92 +559,38 @@ class Performance(
             return None
         return self.end - self.start
 
-    @cached_property
-    def single_discounts_map(self) -> Dict["ConcessionType", float]:
-        """Get the discount value for each concession type
+    @property
+    def ticket_offers(self) -> QuerySet["TicketOffer"]:
+        """All the ticket offers across this performance's seat groups"""
+        from uobtheatre.tickets.models import TicketOffer
 
-        Returns:
-            dict: Map of concession types to thier single discount percentage
-
-        """
-        return {
-            discount.requirements.first().concession_type: discount.percentage
-            for discount in self.get_single_discounts()
-        }
-
-    def get_single_discounts(self) -> QuerySet[Any]:
-        """QuerySet for single discounts available for this Performance.
-
-        Returns:
-            QuerySet: This performances discount QuerySet filter to only
-                return single discounts.
-        """
-        return self.discounts.annotate(
-            number_of_tickets_required=Sum("requirements__number")
-        ).filter(number_of_tickets_required=1)
-
-    def price_with_concession(
-        self,
-        concession_type: "ConcessionType",
-        performance_seat_group: "PerformanceSeatGroup",
-    ) -> int:
-        """Price with single concession applied.
-
-        Given a concession type and a price, returns the new price once the
-        concession discount is applied.
-
-        Args:
-            (ConcessionType): The concession type for the discount.
-            (PerformanceSeatGroup): The PerformanceSeatGroup which is being
-                discounted.
-
-        Returns:
-            int: price in pennies once concession discount applied.
-        """
-        price = performance_seat_group.price if performance_seat_group else 0
-        return math.ceil(
-            (1 - self.single_discounts_map.get(concession_type, 0)) * price
+        return TicketOffer.objects.filter(
+            performance_seat_group__performance=self
         )
-
-    def concessions(self) -> List:
-        """Available concession types for this Performance.
-
-        Concession are only available to a Performance if they are in a related
-        discount. This returns all the Performance's available Concessions
-
-        Returns:
-            list of ConcessionType: The concessions available for this
-                performance.
-        """
-
-        concession_list = list(
-            set(
-                discounts_requirement.concession_type
-                for discount in self.discounts.all()
-                for discounts_requirement in discount.requirements.all()
-            )
-        )
-        concession_list.sort(key=lambda concession: concession.id)
-        return concession_list
 
     def min_seat_price(self) -> Optional[int]:
-        """The cheapest seat in the Performance
+        """The cheapest ticket in the Performance
+
+        Only offers that are publicly available (not staff only or behind an
+        access code) at that point. Offers that are sold out, or have not yet opened,
+        are not considered.
 
         Returns:
-            int: The price of the cheapest seat in the performance
-            (includes discounted seat options).
+            int: The price of the cheapest ticket in the performance
         """
-        max_discount_percentage = max(
-            self.single_discounts_map.values(), default=0
+        return min(
+            (
+                offer.price
+                for offer in self.ticket_offers.select_related(
+                    "ticket_type", "performance_seat_group__performance"
+                ).filter(
+                    ticket_type__staff_only=False,
+                    ticket_type__access_code__isnull=True,
+                )
+                if offer.is_on_sale()
+            ),
+            default=None,
         )
-
-        if (
-            min_seat_price := self.performance_seat_groups.aggregate(
-                Min("price")
-            )["price__min"]
-        ) is not None:
-            return math.ceil((1 - max_discount_percentage) * min_seat_price)
-        return None
 
     @property
     def is_sold_out(self) -> bool:
@@ -664,11 +609,20 @@ class Performance(
             or (self.end and self.end < timezone.now())
         )
 
-    def validate_tickets(self, tickets, deleted_tickets=None):
+    def validate_tickets(  # pylint: disable=too-many-arguments
+        self,
+        tickets,
+        deleted_tickets=None,
+        *,
+        user: Optional["User"] = None,
+        booking: Optional["Booking"] = None,
+        access_code: Optional[str] = None,
+    ):
         """Validates a set of tickets to be added to the performance.
 
         Used to check if an update to the Performances Tickets is possible with
-        the Performance's (and its SeatGroups) capacity.
+        the Performance's (and its SeatGroups) capacity, and that the tickets'
+        offers can be booked.
 
         Given a list of ticket objects to create and a list of ticket object to
         delete, check if there are enough tickets available for the booking. If
@@ -680,12 +634,18 @@ class Performance(
             deleted_tickets (list of Tickets): The list of tickets which are to
                 be deleted.
                 (default: [])
+            user (User): The user making the booking. Users with box office
+                permission can book any offer, and are not subject to limits.
+            booking (Booking): The booking the tickets are being added to,
+                used to apply per booking and per user limits.
+            access_code (str): Code used to unlock ticket types with an access
+                code.
 
         Raises:
             InvalidSeatGroupException: A supplied ticket has a seat group that
                 is not compatiable with the performance
-            InvalidConcessionTypeException: A supplied ticket has a concession
-                that is not compatiable with the performance
+            InvalidTicketOfferException: A supplied ticket's offer is not
+                bookable for this performance by the user
             NotEnoughCapacityException: The supplied tickets would cause a
                 breach of available capacity
         """
@@ -740,18 +700,116 @@ class Performance(
                     f"There are only {seat_group_remaining_capacity} seats reamining in {seat_group} but you have booked {number_booked}. Please updated your seat selections and try again."
                 )
 
-        # Check each concession type is in the performance
-        concession_types = {ticket.concession_type for ticket in tickets}
-        concession_types_not_in_performance: List[str] = [  # type: ignore
-            concession_type.name
-            for concession_type in concession_types  # pylint: disable=consider-iterating-dictionary
-            if concession_type not in self.single_discounts_map.keys()
-        ]
+        self._validate_ticket_offers(
+            tickets,
+            deleted_tickets,
+            is_staff=user is not None and self.has_boxoffice_permission(user),
+            booking=booking,
+            access_code=access_code,
+        )
 
-        if concession_types_not_in_performance:
-            raise InvalidConcessionTypeException(
-                f"{' '.join(concession_types_not_in_performance)} are not assigned to the performance {self}"
+    def _validate_ticket_offers(  # pylint: disable=too-many-arguments
+        self,
+        tickets: List["Ticket"],
+        deleted_tickets: List["Ticket"],
+        *,
+        is_staff: bool,
+        booking: Optional["Booking"],
+        access_code: Optional[str],
+    ):
+        """Validate the offers of the tickets being added"""
+        offers: Dict[int, "TicketOffer"] = {}
+        offer_counts: Dict[int, int] = {}
+        for ticket in tickets:
+            offers[ticket.offer_id] = ticket.offer
+            offer_counts[ticket.offer_id] = (
+                offer_counts.get(ticket.offer_id, 0) + 1
             )
+        for ticket in deleted_tickets:
+            if ticket.offer_id in offer_counts:
+                offer_counts[ticket.offer_id] -= 1
+
+        for offer in offers.values():
+            if offer.performance_seat_group.performance_id != self.id:
+                raise InvalidTicketOfferException(
+                    f"{offer} is not offered for the performance {self}"
+                )
+            if is_staff:
+                continue
+            if offer.ticket_type.staff_only:
+                raise InvalidTicketOfferException(
+                    f"{offer.ticket_type} tickets can only be booked by the box office"
+                )
+            if not offer.ticket_type.access_code_matches(access_code):
+                raise InvalidTicketOfferException(
+                    f"A valid access code is required to book {offer.ticket_type} tickets"
+                )
+            if not offer.is_on_sale():
+                raise InvalidTicketOfferException(
+                    f"{offer.ticket_type} tickets are not currently on sale"
+                )
+
+        # Check offers have enough capacity
+        for offer_id, number_booked in offer_counts.items():
+            offer = offers[offer_id]
+            remaining = offer.own_capacity_remaining()
+            if remaining is not None and remaining < number_booked:
+                raise NotEnoughCapacityException(
+                    f"There are only {remaining} {offer.ticket_type} tickets remaining but you have booked {number_booked}. Please updated your ticket selections and try again."
+                )
+
+        if not is_staff and booking is not None:
+            self._validate_ticket_type_limits(
+                tickets, deleted_tickets, booking=booking
+            )
+
+    def _validate_ticket_type_limits(
+        self,
+        tickets: List["Ticket"],
+        deleted_tickets: List["Ticket"],
+        *,
+        booking: "Booking",
+    ):
+        """Validate the per booking and per user limits of ticket types"""
+        deleted_ids = {ticket.id for ticket in deleted_tickets}
+        resulting_tickets = [
+            ticket
+            for ticket in booking.tickets.select_related("offer__ticket_type")
+            if ticket.id not in deleted_ids
+        ] + list(tickets)
+
+        type_counts: Dict["TicketType", int] = {}
+        for ticket in resulting_tickets:
+            ticket_type = ticket.offer.ticket_type
+            type_counts[ticket_type] = type_counts.get(ticket_type, 0) + 1
+
+        for ticket_type, number in type_counts.items():
+            if (
+                ticket_type.max_per_booking is not None
+                and number > ticket_type.max_per_booking
+            ):
+                raise InvalidTicketOfferException(
+                    f"You may only book {ticket_type.max_per_booking} {ticket_type} tickets per booking"
+                )
+
+            if ticket_type.max_per_user is None:
+                continue
+            other_tickets = (
+                ticket_type.tickets.sold_or_reserved()
+                .filter(booking__user_id=booking.user_id)
+                .exclude(booking=booking)
+            )
+            scope = "production"
+            if (
+                ticket_type.max_per_user_scope
+                == ticket_type.UserLimitScope.PERFORMANCE
+            ):
+                scope = "performance"
+                other_tickets = other_tickets.filter(booking__performance=self)
+            if other_tickets.count() + number > ticket_type.max_per_user:
+                raise InvalidTicketOfferException(
+                    f"You may only book {ticket_type.max_per_user} {ticket_type} tickets per {scope}"
+                )
 
     def has_boxoffice_permission(self, user: "User") -> bool:
         """
@@ -814,9 +872,9 @@ class PerformanceSeatGroup(models.Model):
     """Pivot table for Performace SeatGroup relation.
 
     To allow a SeatGroup to be booked for a Performance a PerformanceSeatGroup
-    must be created. This provides the base price of the SeatGroup (without any
-    discounts) and the capacity, the number of seats which can be booked in
-    this SeatGroup.
+    must be created. This provides the capacity, the number of seats which can
+    be booked in this SeatGroup. The prices are set by the TicketOffers of the
+    PerformanceSeatGroup.
 
     Note:
         The total of all the PerformanceSeatGroup's capacities can be greater
@@ -830,7 +888,6 @@ class PerformanceSeatGroup(models.Model):
         on_delete=models.RESTRICT,
         related_name="performance_seat_groups",
     )
-    price = models.PositiveIntegerField()
     capacity = models.PositiveSmallIntegerField(blank=True)
 
     def save(self, *args, **kwargs):

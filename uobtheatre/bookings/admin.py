@@ -22,6 +22,7 @@ admin.site.register(MiscCost)
 class SeatBookingInline(admin.StackedInline):
     model = Ticket
     extra = 0
+    raw_id_fields = ("offer",)
 
 
 class TransactionInline(GenericTabularInline, ReadOnlyInlineMixin):
@@ -82,7 +83,7 @@ class BookingAdmin(DangerousAdminConfirmMixin, admin.ModelAdmin):
 
     Extends admin to include:
         - inline Tickets
-        - price and discounted_price in list view
+        - subtotal and total
     """
 
     list_filter = (StatusFilter,)

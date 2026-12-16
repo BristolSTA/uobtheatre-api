@@ -147,6 +147,5 @@ class PerformanceSeatGroupForm(MutationForm):
         fields = (
             "seat_group",
             "performance",
-            "price",
             "capacity",
         )

@@ -19,12 +19,12 @@ class InvalidSeatGroupException(GQLException):
         super().__init__(message=message, **kwargs)
 
 
-class InvalidConcessionTypeException(GQLException):
-    """Raised when a concession type is supplied that is invalid for a given performance"""
+class InvalidTicketOfferException(GQLException):
+    """Raised when a ticket offer is supplied that cannot be booked for a given performance"""
 
     def __init__(
         self,
-        message="The supplied concession type is not valid for the given performance",
+        message="The supplied ticket offer is not valid for the given performance",
         **kwargs
     ) -> None:
         super().__init__(message=message, **kwargs)

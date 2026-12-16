@@ -5,7 +5,6 @@ from graphene import relay
 from graphene_django import DjangoListField
 from graphene_django.filter import DjangoFilterConnectionField
 
-from uobtheatre.discounts.schema import ConcessionTypeNode
 from uobtheatre.productions.models import (
     CastMember,
     ContentWarning,
@@ -202,6 +201,7 @@ class ProductionNode(PermissionsMixin, AssignedUsersMixin, DjangoObjectType):
     cast = DjangoListField(CastMemberNode)
     production_team = DjangoListField(ProductionTeamMemberNode)
     venues = DjangoListField("uobtheatre.venues.schema.VenueNode")
+    ticket_types = DjangoListField("uobtheatre.tickets.schema.TicketTypeNode")
 
     start = graphene.DateTime()
     end = graphene.DateTime()
@@ -256,33 +256,31 @@ class ProductionNode(PermissionsMixin, AssignedUsersMixin, DjangoObjectType):
         exclude = ("warnings_pivot",)
 
 
-class ConcessionTypeBookingType(graphene.ObjectType):
-    """Node for ConcessionType which can be Booked.
+def _ticket_offer_node():
+    # Returns the TicketOfferNode class, importing it here to avoid circular imports
+    from uobtheatre.tickets.schema import TicketOfferNode
 
-    This object gives the information about a ConcessionType for a given
-    production. It includes the concession type and its pricing.
-    """
-
-    concession_type = graphene.Field(ConcessionTypeNode)
-    price = graphene.Int()
-    price_pounds = graphene.String()
-
-    def resolve_price_pounds(self, info):
-        return "%.2f" % (self.price / 100)
+    return TicketOfferNode
 
 
 class PerformanceSeatGroupNode(DjangoObjectType):
     capacity_remaining = graphene.Int()
     number_tickets_sold = graphene.Int()
-    concession_types = graphene.List(ConcessionTypeBookingType)
+    offers = graphene.List(
+        graphene.NonNull(_ticket_offer_node),
+        required=True,
+        access_code=graphene.String(),
+        description="The ticket offers the user can see. Offers behind an access code are included when the code is provided.",
+    )
 
-    def resolve_concession_types(self, info):
+    def resolve_offers(self, info, access_code=None):
         return [
-            ConcessionTypeBookingType(
-                concession_type=concession,
-                price=self.performance.price_with_concession(concession, self),
+            offer
+            for offer in self.offers.select_related(
+                "ticket_type",
+                "performance_seat_group__performance__production",
             )
-            for concession in self.performance.concessions()
+            if offer.is_visible_to(info.context.user, access_code)
         ]
 
     def resolve_capacity_remaining(self, info):
@@ -302,10 +300,9 @@ class PerformanceSeatGroupNode(DjangoObjectType):
         fields = (
             "capacity",
             "capacity_remaining",
-            "concession_types",
+            "offers",
             "seat_group",
             "performance",
-            "price",
         )
         filter_fields = {}  # type: ignore
         interfaces = (relay.Node,)
@@ -348,7 +345,10 @@ class PerformanceTicketsBreakdown(graphene.ObjectType):
 
 class PerformanceNode(DjangoObjectType):
     capacity_remaining = graphene.Int()
-    ticket_options = graphene.List(PerformanceSeatGroupNode)
+    ticket_options = graphene.List(
+        PerformanceSeatGroupNode,
+        description="The performance's seat groups and the ticket offers on each. Pass `accessCode` to `offers` to include offers unlocked by a code.",
+    )
     min_seat_price = graphene.Int()
     duration_mins = graphene.Int()
     is_inperson = graphene.Boolean(required=True)

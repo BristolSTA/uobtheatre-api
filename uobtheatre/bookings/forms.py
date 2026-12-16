@@ -5,20 +5,19 @@ from django.forms import CharField, Field, ValidationError
 from graphene_django.forms.converter import convert_form_field
 
 from uobtheatre.bookings.models import Booking, Ticket
-from uobtheatre.discounts.models import ConcessionType
 from uobtheatre.payments.payables import Payable
+from uobtheatre.tickets.models import TicketOffer
 from uobtheatre.users.models import User
 from uobtheatre.utils.exceptions import GQLException
 from uobtheatre.utils.forms import MutationForm
 from uobtheatre.utils.schema import IdInputField
-from uobtheatre.venues.models import Seat, SeatGroup
+from uobtheatre.venues.models import Seat
 
 
 class TicketInputType(graphene.InputObjectType):
     """Input for creating Tickets with mutations."""
 
-    seat_group_id = IdInputField(required=True)
-    concession_type_id = IdInputField(required=True)
+    offer_id = IdInputField(required=False)
     seat_id = IdInputField(required=False)
     id = IdInputField(required=False)
 
@@ -27,7 +26,7 @@ class TicketInputType(graphene.InputObjectType):
 
         If a Ticket already exists it is the exisitng Ticket object (saved in
         the database). If not a new Ticket object is created (and not yet saved
-        to the database).
+        to the database) at the offer's current price.
 
         Returns:
             Ticket: The ticket to be updated/created.
@@ -35,11 +34,14 @@ class TicketInputType(graphene.InputObjectType):
 
         if self.id is not None:
             return Ticket.objects.get(id=self.id)
-        return Ticket(
-            seat_group=SeatGroup.objects.get(id=self.seat_group_id),
-            concession_type=ConcessionType.objects.get(
-                id=self.concession_type_id
-            ),
+        if self.offer_id is None:
+            raise ValidationError(
+                {"tickets": "An offer must be provided for new tickets"}
+            )
+        return Ticket.from_offer(
+            TicketOffer.objects.select_related(
+                "ticket_type", "performance_seat_group__seat_group"
+            ).get(id=self.offer_id),
             seat=(
                 Seat.objects.get(id=self.seat_id)
                 if self.seat_id is not None
@@ -64,6 +66,7 @@ class BookingForm(MutationForm):
 
     tickets = TicketListInputField(required=False)
     user_email = CharField(required=False)
+    access_code = CharField(required=False)
 
     def clean(self):
         """Validate and clean form data"""
@@ -135,6 +138,9 @@ class BookingForm(MutationForm):
             cleaned_data.get("performance").validate_tickets(
                 self.cleaned_data["add_tickets"],
                 self.cleaned_data["delete_tickets"],
+                user=self.user,
+                booking=self.instance,
+                access_code=cleaned_data.get("access_code"),
             )
         except GQLException as err:
             raise ValidationError({"tickets": err.message}) from err

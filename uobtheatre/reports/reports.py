@@ -347,7 +347,7 @@ class PerformanceBookings(Report):
                 "transactions",
                 "user",
                 "tickets__seat_group",
-                "tickets__concession_type",
+                "tickets__offer__ticket_type",
             )
             .all()
         ):

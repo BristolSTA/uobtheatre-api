@@ -48,6 +48,7 @@ INSTALLED_APPS = (
     "uobtheatre.venues",
     "uobtheatre.bookings",
     "uobtheatre.discounts",
+    "uobtheatre.tickets",
     "uobtheatre.societies",
     "uobtheatre.addresses",
     "uobtheatre.payments",

@@ -1,4 +1,4 @@
-from typing import Dict, List, Tuple
+from typing import TYPE_CHECKING, Dict, List, Tuple
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -7,56 +7,41 @@ from django.db import models
 from uobtheatre.productions.models import Performance
 from uobtheatre.venues.models import SeatGroup
 
-
-class ConcessionType(models.Model):
-    """A type of person booking a ticket.
-
-    A concession type refers to the type of person booking a ticket.  e.g. a
-    student or society member. These concession are used to determine
-    discounts.
-    """
-
-    name = models.CharField(max_length=255)
-    description = models.TextField(null=True, blank=True)
-
-    def __str__(self) -> str:
-        return str(self.name)
+if TYPE_CHECKING:
+    from uobtheatre.tickets.models import TicketType
 
 
-def get_concession_map(
+def get_ticket_type_map(
     requirements: List["DiscountRequirement"],
-) -> Dict["ConcessionType", int]:
-    """Get map of number of concessions for list discount requirements.
+) -> Dict["TicketType", int]:
+    """Get map of number of ticket types for list discount requirements.
 
     Given a list of DiscountRequirements return a dict with the number of each
-    concession type required.
+    ticket type required.
 
     Args:
         requirements (:obj:`list` of :obj:`DiscountRequirement`): The list of
             DiscountRequiments which should be counted.
 
     Returns:
-        (dict of ConcessionType: int): The number of each ConcessionType
-            required for given list of DiscountRequirements.
+        (dict of TicketType: int): The number of each TicketType required for
+            given list of DiscountRequirements.
     """
-    concession_requirements: Dict["ConcessionType", int] = {}
+    ticket_type_requirements: Dict["TicketType", int] = {}
     for requirement in requirements:
-        if (
-            not requirement.concession_type
-            in concession_requirements.keys()  # pylint: disable=consider-iterating-dictionary
-        ):
-            concession_requirements[requirement.concession_type] = 0
-        concession_requirements[
-            requirement.concession_type
-        ] += requirement.number
-    return concession_requirements
+        ticket_type_requirements[requirement.ticket_type] = (
+            ticket_type_requirements.get(requirement.ticket_type, 0)
+            + requirement.number
+        )
+    return ticket_type_requirements
 
 
 class Discount(models.Model):
-    """A discount which can be applied to a performance's booking.
+    """A group discount which can be applied to a performance's booking.
 
     Discounts can be applied to a number of performances. They contain a
-    percentage, which is the percentage taken off the booking price.
+    percentage, which is the percentage taken off the price of the tickets
+    which meet the discount's requirements.
 
     A Discount requires a list of DiscountRequiements to be met in order to be
     eligible for a given booking.
@@ -99,7 +84,7 @@ class Discount(models.Model):
         discounts_with_same_requirements = [
             discount
             for discount in discounts
-            if discount.get_concession_map() == self.get_concession_map()
+            if discount.get_ticket_type_map() == self.get_ticket_type_map()
             and (
                 self.pk
                 and len(self.performances.all()) > 0
@@ -119,31 +104,16 @@ class Discount(models.Model):
                 f"Discount with given requirements already exists ({','.join(discounts_with_same_requirements_names)})"
             )
 
-    def is_single_discount(self) -> bool:
-        """Checks if a discount applies to a single ticket.
-
-        Note:
-            Single discounts are used to set the price of a concession ticket.
-            e.g. a Student ticket.
-
-        Returns:
-            bool: If the booking is a single discount
-        """
-        return (
-            sum(requirement.number for requirement in self.requirements.all())
-            == 1
-        )
-
-    def get_concession_map(
+    def get_ticket_type_map(
         self,
-    ) -> Dict["ConcessionType", int]:
-        """Get number of each concession type required for this discount.
+    ) -> Dict["TicketType", int]:
+        """Get number of each ticket type required for this discount.
 
         Returns:
-            (dict of ConcessionType: int): The number of each ConcessionType
-                required by the discount.
+            (dict of TicketType: int): The number of each TicketType required
+                by the discount.
         """
-        return get_concession_map(list(self.requirements.all()))
+        return get_ticket_type_map(list(self.requirements.all()))
 
     def __str__(self) -> str:
         return f"{self.percentage * 100}% off for {self.name}"
@@ -153,7 +123,7 @@ class DiscountRequirement(models.Model):
     """A requirement for a discount to be eligible for a booking.
 
     Discount have many discount requirement. A DiscountRequirement stores a
-    number of a given concession type required by the booking. If all the
+    number of a given ticket type required by the booking. If all the
     requirements are met then the discount can be applied to the booking.
 
     For example:
@@ -161,20 +131,19 @@ class DiscountRequirement(models.Model):
         - 1x student
     are both valid discount requirements.
 
-    A discount requirement only maps to a single concession type. For a
-    discount to require multiple concession types, it must have multiple
-    requirements.
+    A discount requirement only maps to a single ticket type. For a discount
+    to require multiple ticket types, it must have multiple requirements.
 
     Note:
-        Each concession (ticket) can only be used in a single discount.
+        Each ticket can only be used in a single discount.
     """
 
     number = models.PositiveSmallIntegerField()
     discount = models.ForeignKey(
         Discount, on_delete=models.CASCADE, related_name="requirements"
     )
-    concession_type = models.ForeignKey(
-        ConcessionType,
+    ticket_type = models.ForeignKey(
+        "tickets.TicketType",
         on_delete=models.CASCADE,
         related_name="discount_requirements",
     )
@@ -210,11 +179,11 @@ class DiscountCombination:
             for requirement in discount.requirements.all()
         ]
 
-    def get_concession_map(self) -> Dict[ConcessionType, int]:
-        """Get map of number of concessions required for this discount
+    def get_ticket_type_map(self) -> Dict["TicketType", int]:
+        """Get map of number of each ticket type required for this discount combination
 
         Returns:
-            (dict of ConcessionType: int): The number of each ConcessionType
-                required by this Discount.
+            (dict of TicketType: int): The number of each TicketType required
+                by this DiscountCombination.
         """
-        return get_concession_map(self.get_requirements())
+        return get_ticket_type_map(self.get_requirements())

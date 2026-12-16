@@ -42,6 +42,20 @@ class MiscCostNode(DjangoObjectType):
 class TicketNode(DjangoObjectType):
     checked_in = graphene.Boolean()
     checked_in_by = graphene.Field(ExtendedUserNode)
+    # Declared explicitly so the ticket's holder can always see its offer and
+    # type, even when they are not publicly listed (e.g. staff only)
+    offer = graphene.Field(
+        "uobtheatre.tickets.schema.TicketOfferNode", required=True
+    )
+    ticket_type = graphene.Field(
+        "uobtheatre.tickets.schema.TicketTypeNode", required=True
+    )
+
+    def resolve_offer(self, info):
+        return self.offer
+
+    def resolve_ticket_type(self, info):
+        return self.offer.ticket_type
 
     def resolve_checked_in_by(self, info):
         if not info.context.user.has_perm(
@@ -73,9 +87,7 @@ class PriceBreakdownTicketNode(graphene.ObjectType):
     ticket_price = graphene.Int(required=True)
     number = graphene.Int(required=True)
     seat_group = graphene.Field("uobtheatre.venues.schema.SeatGroupNode")
-    concession_type = graphene.Field(
-        "uobtheatre.discounts.schema.ConcessionTypeNode"
-    )
+    ticket_type = graphene.Field("uobtheatre.tickets.schema.TicketTypeNode")
     total_price = graphene.Int(required=True)
 
     def resolve_total_price(self, _):
@@ -108,29 +120,33 @@ class PriceBreakdownNode(DjangoObjectType):
         return self.subtotal
 
     def resolve_tickets(self, _):
-        # Group the ticket together, this returns a list of tuples.
-        # The first element of the tuple is itself a tuple which contains the
-        # seat_group and concession_type, the second element of the typle
-        # contains a list of all the elements in that group.
-        groups = itertools.groupby(
-            self.tickets.order_by("pk"),
-            lambda ticket: (ticket.seat_group, ticket.concession_type),
+        # Group the tickets by seat group, ticket type and price. Tickets of
+        # the same type bought at different prices (e.g. from different
+        # releases) are listed separately.
+        def group_key(ticket):
+            return (
+                ticket.seat_group.id,
+                ticket.offer.ticket_type.id,
+                ticket.price,
+            )
+
+        tickets = sorted(
+            self.tickets.select_related("seat_group", "offer__ticket_type"),
+            key=lambda ticket: (*group_key(ticket), ticket.pk),
         )
 
-        return [
-            PriceBreakdownTicketNode(
-                ticket_price=self.performance.price_with_concession(
-                    ticket_group[1],
-                    self.performance.performance_seat_groups.get(
-                        seat_group=ticket_group[0]
-                    ),
-                ),
-                number=len(list(group)),
-                seat_group=ticket_group[0],
-                concession_type=ticket_group[1],
+        breakdown = []
+        for (_, _, price), group in itertools.groupby(tickets, group_key):
+            group_tickets = list(group)
+            breakdown.append(
+                PriceBreakdownTicketNode(
+                    ticket_price=price,
+                    number=len(group_tickets),
+                    seat_group=group_tickets[0].seat_group,
+                    ticket_type=group_tickets[0].offer.ticket_type,
+                )
             )
-            for ticket_group, group in groups
-        ]
+        return breakdown
 
     def resolve_misc_costs(self, _):
         # For some reason the node isnt working for ive had to add all the

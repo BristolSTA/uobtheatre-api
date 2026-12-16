@@ -1,12 +1,6 @@
 from django.contrib import admin
 
-from uobtheatre.discounts.models import (
-    ConcessionType,
-    Discount,
-    DiscountRequirement,
-)
-
-admin.site.register(ConcessionType)
+from uobtheatre.discounts.models import Discount, DiscountRequirement
 
 
 class DiscountRequirementInline(admin.StackedInline):

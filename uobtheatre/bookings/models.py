@@ -14,7 +14,7 @@ from django.utils.functional import cached_property
 from graphql_relay.node.node import to_global_id
 
 import uobtheatre.bookings.emails as booking_emails
-from uobtheatre.discounts.models import ConcessionType, DiscountCombination
+from uobtheatre.discounts.models import DiscountCombination
 from uobtheatre.payments.exceptions import (
     CantBePaidForException,
     CantBeRefundedException,
@@ -31,6 +31,7 @@ from uobtheatre.venues.models import Seat, SeatGroup
 
 if TYPE_CHECKING:
     from uobtheatre.payments.transaction_providers import PaymentProvider
+    from uobtheatre.tickets.models import TicketType
 
 
 class MiscCostQuerySet(PayableQuerySet):
@@ -288,22 +289,20 @@ class Booking(TimeStampedMixin, Payable):
     def __str__(self):
         return str(self.reference)
 
-    def get_concession_map(self) -> Dict["ConcessionType", int]:
-        """Get map of number of concessions in this booking
+    def get_ticket_type_map(self) -> Dict["TicketType", int]:
+        """Get map of number of each ticket type in this booking
 
         Returns:
-            dict of ConcessionType: int: The number of each ConcessionType
-                in this Booking.
+            dict of TicketType: int: The number of each TicketType in this
+                Booking.
         """
-        booking_concessions: Dict = {}
-        for ticket in self.tickets.all():
-            if (
-                not ticket.concession_type
-                in booking_concessions.keys()  # pylint: disable=consider-iterating-dictionary
-            ):
-                booking_concessions[ticket.concession_type] = 0
-            booking_concessions[ticket.concession_type] += 1
-        return booking_concessions
+        booking_ticket_types: Dict = {}
+        for ticket in self.tickets.select_related("offer__ticket_type"):
+            ticket_type = ticket.offer.ticket_type
+            booking_ticket_types[ticket_type] = (
+                booking_ticket_types.get(ticket_type, 0) + 1
+            )
+        return booking_ticket_types
 
     def is_valid_discount_combination(
         self, discounts: DiscountCombination
@@ -311,7 +310,7 @@ class Booking(TimeStampedMixin, Payable):
         """Check if a provided discount combination is valid
 
         A discount combination is valid if the booking has enough of each
-        ConcessionType to meet the discount requirements of the discount
+        TicketType to meet the discount requirements of the discount
         combination.
 
         Args:
@@ -322,12 +321,11 @@ class Booking(TimeStampedMixin, Payable):
             bool: Whether the provided DiscountCombination is valid for the
                 Booking.
         """
-        concession_requirements = discounts.get_concession_map()
-        booking_concessions = self.get_concession_map()
+        ticket_type_requirements = discounts.get_ticket_type_map()
+        booking_ticket_types = self.get_ticket_type_map()
         return not any(
-            concession_requirements[requirement]
-            > booking_concessions.get(requirement, 0)
-            for requirement in concession_requirements.keys()
+            number > booking_ticket_types.get(ticket_type, 0)
+            for ticket_type, number in ticket_type_requirements.items()
         )
 
     def get_valid_discounts(self) -> List[DiscountCombination]:
@@ -351,39 +349,21 @@ class Booking(TimeStampedMixin, Payable):
     def get_price(self) -> int:
         """Price of the booking with no discounts applied
 
-        Returns the price of the all the seats in the booking, with no
-        discounts applied.
+        Returns the sum of the prices of all the tickets in the booking, as
+        set when each ticket was booked.
 
         Returns:
-            int: Price of all the Booking's seats in penies.
+            int: Price of all the Booking's tickets in penies.
         """
-        return sum(ticket.seat_price() for ticket in self.tickets.all())
+        return sum(ticket.price for ticket in self.tickets.all())
 
     def tickets_price(self) -> int:
-        """Price of booking with single discounts applied.
-
-        Get the price of the booking with only single discounts (those applying
-        to only one ticket) applied.
+        """Price of the booking's tickets before group discounts.
 
         Returns:
-            int: Price of the Booking with single discounts.
+            int: Price of the Booking's tickets in penies.
         """
-        return sum(
-            ticket.discounted_price(
-                single_discounts_map=self.single_discounts_map
-            )
-            for ticket in self.tickets.all()
-        )
-
-    @cached_property
-    def single_discounts_map(self) -> Dict["ConcessionType", float]:
-        """Get the discount value for each concession type from the performance model
-
-        Returns:
-            dict: Map of concession types to thier single discount percentage
-
-        """
-        return self.performance.single_discounts_map
+        return self.get_price()
 
     def get_price_with_discount_combination(
         self, discounts: DiscountCombination
@@ -404,11 +384,13 @@ class Booking(TimeStampedMixin, Payable):
         assert self.is_valid_discount_combination(discounts)
 
         discount_total: int = 0
-        tickets_available_to_discount = list(self.tickets.all())
+        tickets_available_to_discount = list(
+            self.tickets.select_related("offer__ticket_type")
+        )
         for discount_from_comb in discounts.discount_combination:
             discount = DiscountCombination((discount_from_comb,))
-            concession_map = discount.get_concession_map()
-            for concession_type, number in concession_map.items():
+            ticket_type_map = discount.get_ticket_type_map()
+            for ticket_type, number in ticket_type_map.items():
                 for _ in range(number):
                     # Skipped coverage here as there is no way that the next
                     # could not get an item (hopefully) given that the discount
@@ -416,16 +398,12 @@ class Booking(TimeStampedMixin, Payable):
                     ticket = next(  # pragma: no cover
                         ticket
                         for ticket in tickets_available_to_discount
-                        if ticket.concession_type == concession_type
+                        if ticket.offer.ticket_type == ticket_type
                     )
                     discount_total += math.floor(
-                        self.performance.performance_seat_groups.get(
-                            seat_group=ticket.seat_group
-                        ).price
-                        * discount_from_comb.percentage
+                        ticket.price * discount_from_comb.percentage
                     )
                     tickets_available_to_discount.remove(ticket)
-        # For each type of concession
         return self.get_price() - discount_total
 
     def get_best_discount_combination(self) -> Optional[DiscountCombination]:
@@ -446,7 +424,7 @@ class Booking(TimeStampedMixin, Payable):
         """Price of the booking with discounts applied.
 
         Returns the subtotal of the booking. This is the total value including
-        single and group discounts before any misc costs are applied.
+        group discounts before any misc costs are applied.
         If an admin discount is also applied this will be added here.
 
         Returns:
@@ -457,7 +435,7 @@ class Booking(TimeStampedMixin, Payable):
                 1
             ]
         else:
-            discounted_price = self.tickets_price()
+            discounted_price = self.get_price()
         return math.ceil(
             discounted_price * (1 - self.admin_discount_percentage)
         )
@@ -492,9 +470,8 @@ class Booking(TimeStampedMixin, Payable):
         """The value of group discounts on the booking.
 
         When checking the subtotal of the booking (the price with all Discounts
-        applied), check the value of the discounts. This value does not include
-        single discounts. (i.e. if only single discounts were applied the
-        discount value would be 0).
+        applied), check the value of the discounts. This includes any admin
+        discount.
 
         Returns:
             (int): The value in penies of group discounts applied to the Booking.
@@ -676,10 +653,13 @@ class Ticket(BaseModel):
     booking = models.ForeignKey(
         Booking, on_delete=models.CASCADE, related_name="tickets"
     )
-    concession_type = models.ForeignKey(
-        ConcessionType,
+    offer = models.ForeignKey(
+        "tickets.TicketOffer",
         on_delete=models.RESTRICT,
-        related_name="seat_bookings",
+        related_name="tickets",
+    )
+    price = models.PositiveIntegerField(
+        help_text="Price of the ticket in pence, set from the offer when the ticket is booked."
     )
     seat = models.ForeignKey(
         Seat, on_delete=models.RESTRICT, null=True, blank=True
@@ -694,43 +674,19 @@ class Ticket(BaseModel):
         blank=True,
     )
 
-    def discounted_price(self, single_discounts_map=None) -> int:
-        """Ticket price with single discounts
-
-        Get the price of the ticket if only single discounts (those applying
-        to only one ticket) applied.
-
-        Args:
-            (single_discounts_map): ap of concession types to thier single discount percentage. (optional)
-
-        Returns:
-            (int): Price of the Ticket in penies with single discounts applied.
-        """
-        if single_discounts_map is None:
-            single_discounts_map = self.booking.single_discounts_map
-
-        performance_seat_group = (
-            self.booking.performance.performance_seat_groups.get(
-                seat_group=self.seat_group
-            )
-        )
-        price = performance_seat_group.price if performance_seat_group else 0
-
-        return math.ceil(
-            (1 - single_discounts_map.get(self.concession_type, 0)) * price
+    @classmethod
+    def from_offer(cls, offer, **kwargs) -> "Ticket":
+        """Create an (unsaved) Ticket for the given offer, at the offer's current price"""
+        return cls(
+            offer=offer,
+            seat_group=offer.performance_seat_group.seat_group,
+            price=offer.price,
+            **kwargs,
         )
 
-    def seat_price(self) -> int:
-        """Price of the Seat without Discounts.
-
-        Return the price of the seat which is being booked without applying any discounts.
-
-        Returns:
-            (int): Price of the seat in penies without any discounts.
-        """
-        return self.booking.performance.performance_seat_groups.get(
-            seat_group=self.seat_group
-        ).price
+    @property
+    def ticket_type(self) -> "TicketType":
+        return self.offer.ticket_type
 
     @property
     def checked_in(self) -> bool:
@@ -768,4 +724,4 @@ class Ticket(BaseModel):
         self.save()
 
     def __str__(self):
-        return "%s | %s" % (self.seat_group.name, self.concession_type.name)
+        return "%s | %s" % (self.seat_group.name, self.offer.ticket_type.name)

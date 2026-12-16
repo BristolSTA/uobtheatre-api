@@ -587,6 +587,10 @@ type PerformanceNode implements Node {
     orderBy: String
   ): BookingNodeConnection!
   capacityRemaining: Int
+
+  """
+  The performance's seat groups and the ticket offers on each. Pass `accessCode` to `offers` to include offers unlocked by a code.
+  """
   ticketOptions: [PerformanceSeatGroupNode]
   minSeatPrice: Int
   durationMins: Int
@@ -654,6 +658,7 @@ type ProductionNode implements Node {
     """Ordering"""
     orderBy: String
   ): PerformanceNodeConnection!
+  ticketTypes: [TicketTypeNode!]
   assignedUsers: [UserPermissionsNode]
   assignablePermissions: [PermissionNode]
   permissions: [String]
@@ -1049,6 +1054,96 @@ type CrewMemberNodeEdge {
   cursor: String!
 }
 
+type TicketTypeNode implements Node {
+  """The ID of the object"""
+  id: ID!
+  production: ProductionNode!
+  name: String!
+
+  """
+  Shown to buyers, e.g. eligibility requirements ('Valid student ID required').
+  """
+  description: String
+  order: Int!
+
+  """Only bookable by users with box office permission."""
+  staffOnly: Boolean!
+  maxPerBooking: Int
+  maxPerUser: Int
+  maxPerUserScope: TicketTypeUserLimitScope!
+  offers: [TicketOfferNode!]
+  hasAccessCode: Boolean!
+  accessCode: String
+  numberSold: Int
+}
+
+"""An enumeration."""
+enum TicketTypeUserLimitScope {
+  PRODUCTION
+  PERFORMANCE
+}
+
+type TicketOfferNode implements Node {
+  """The ID of the object"""
+  id: ID!
+  ticketType: TicketTypeNode!
+  performanceSeatGroup: PerformanceSeatGroupNode!
+
+  """
+  Optional label to tell offers of the same ticket type apart, e.g. 'Release 2'.
+  """
+  label: String
+
+  """Price in pence"""
+  price: Int!
+
+  """
+  Maximum number of tickets sold through this offer. The seat group and performance capacities still apply.
+  """
+  capacity: Int
+  onSaleAt: DateTime
+  offSaleAt: DateTime
+
+  """Go on sale this many minutes before the performance starts."""
+  onSaleOffsetMinutes: Int
+
+  """Go off sale this many minutes before the performance starts."""
+  offSaleOffsetMinutes: Int
+
+  """Only goes on sale once this offer has sold out or gone off sale."""
+  opensAfter: TicketOfferNode
+  effectiveOnSaleAt: DateTime
+  effectiveOffSaleAt: DateTime
+  capacityRemaining: Int!
+  isOnSale: Boolean!
+  status: TicketOfferStatus!
+  numberSold: Int
+}
+
+type PerformanceSeatGroupNode implements Node {
+  seatGroup: SeatGroupNode!
+  performance: PerformanceNode!
+  capacity: Int!
+
+  """
+  The ticket offers the user can see. Offers behind an access code are included when the code is provided.
+  """
+  offers(accessCode: String): [TicketOfferNode!]!
+
+  """The ID of the object"""
+  id: ID!
+  capacityRemaining: Int
+  numberTicketsSold: Int
+}
+
+"""An enumeration."""
+enum TicketOfferStatus {
+  ON_SALE
+  UPCOMING
+  SOLD_OUT
+  OFF_SALE
+}
+
 type UserPermissionsNode {
   user: ExtendedUserNode
   assignedPermissions: [String]
@@ -1164,40 +1259,7 @@ type DiscountRequirementNode implements Node {
   id: ID!
   number: Int!
   discount: DiscountNode!
-  concessionType: ConcessionTypeNode!
-}
-
-type ConcessionTypeNode implements Node {
-  name: String!
-  description: String
-
-  """The ID of the object"""
-  id: ID!
-}
-
-type PerformanceSeatGroupNode implements Node {
-  seatGroup: SeatGroupNode!
-  performance: PerformanceNode!
-  price: Int!
-  capacity: Int!
-
-  """The ID of the object"""
-  id: ID!
-  capacityRemaining: Int
-  numberTicketsSold: Int
-  concessionTypes: [ConcessionTypeBookingType]
-}
-
-"""
-Node for ConcessionType which can be Booked.
-
-This object gives the information about a ConcessionType for a given
-production. It includes the concession type and its pricing.
-"""
-type ConcessionTypeBookingType {
-  concessionType: ConcessionTypeNode
-  price: Int
-  pricePounds: String
+  ticketType: TicketTypeNode!
 }
 
 type PerformanceTicketsBreakdown {
@@ -1213,12 +1275,18 @@ type TicketNode implements Node {
   id: ID!
   seatGroup: SeatGroupNode!
   booking: BookingNode!
-  concessionType: ConcessionTypeNode!
+  offer: TicketOfferNode!
+
+  """
+  Price of the ticket in pence, set from the offer when the ticket is booked.
+  """
+  price: Int!
   seat: SeatNode
   checkedInAt: DateTime
   checkedInUser: ExtendedUserNode
   checkedIn: Boolean
   checkedInBy: ExtendedUserNode
+  ticketType: TicketTypeNode!
 }
 
 type SeatNode implements Node {
@@ -1246,7 +1314,7 @@ type PriceBreakdownTicketNode {
   ticketPrice: Int!
   number: Int!
   seatGroup: SeatGroupNode
-  concessionType: ConcessionTypeNode
+  ticketType: TicketTypeNode
   totalPrice: Int!
 }
 
@@ -1459,8 +1527,23 @@ type Mutation {
 
   """Record a transfer of funds from the site operator to a society"""
   recordFinancialTransfer(method: TransferMethodEnum!, reason: String, societyId: IdInputField!, value: Int!): RecordFinancialTransfer
-  concessionType(input: ConcessionTypeMutationInput!): ConcessionTypeMutationPayload
-  deleteConcessionType(id: IdInputField!): DeleteConcessionTypeMutation
+
+  """Create or update a ticket type"""
+  ticketType(input: TicketTypeMutationInput!): TicketTypeMutationPayload
+
+  """Delete a ticket type (only possible if it has no tickets)"""
+  deleteTicketType(id: IdInputField!): DeleteTicketTypeMutation
+
+  """Create or update a ticket offer"""
+  ticketOffer(input: TicketOfferMutationInput!): TicketOfferMutationPayload
+
+  """Delete a ticket offer (only possible if it has no tickets)"""
+  deleteTicketOffer(id: IdInputField!): DeleteTicketOfferMutation
+
+  """
+  Copy the ticket offers of a performance to other performances of the same production
+  """
+  copyTicketOffers(fromPerformance: IdInputField!, replaceExisting: Boolean = false, toPerformances: [IdInputField]!): CopyTicketOffersMutation
 
   """Create or update a discount"""
   discount(input: DiscountMutationInput!): DiscountMutationPayload
@@ -1857,23 +1940,94 @@ enum TransferMethodEnum {
   BACS
 }
 
-type ConcessionTypeMutationPayload {
-  concessionType: ConcessionTypeNode
+"""Create or update a ticket type"""
+type TicketTypeMutationPayload {
+  ticketType: TicketTypeNode
   errors: [GQLErrorUnion!]
   success: Boolean!
   clientMutationId: String
 }
 
-input ConcessionTypeMutationInput {
+input TicketTypeMutationInput {
+  production: ID
   name: String
+
+  """
+  Shown to buyers, e.g. eligibility requirements ('Valid student ID required').
+  """
   description: String
+  order: Int
+
+  """Only bookable by users with box office permission."""
+  staffOnly: Boolean
+
+  """
+  If set, the ticket type is only shown and bookable with this code (case-insensitive).
+  """
+  accessCode: String
+  maxPerBooking: Int
+  maxPerUser: Int
+  maxPerUserScope: String
   id: ID
   clientMutationId: String
 }
 
-type DeleteConcessionTypeMutation {
+"""Delete a ticket type (only possible if it has no tickets)"""
+type DeleteTicketTypeMutation {
   success: Boolean!
   errors: [GQLErrorUnion!]
+}
+
+"""Create or update a ticket offer"""
+type TicketOfferMutationPayload {
+  ticketOffer: TicketOfferNode
+  errors: [GQLErrorUnion!]
+  success: Boolean!
+  clientMutationId: String
+}
+
+input TicketOfferMutationInput {
+  ticketType: ID
+  performanceSeatGroup: ID
+
+  """
+  Optional label to tell offers of the same ticket type apart, e.g. 'Release 2'.
+  """
+  label: String
+
+  """Price in pence"""
+  price: Int
+
+  """
+  Maximum number of tickets sold through this offer. The seat group and performance capacities still apply.
+  """
+  capacity: Int
+  onSaleAt: DateTime
+  offSaleAt: DateTime
+
+  """Go on sale this many minutes before the performance starts."""
+  onSaleOffsetMinutes: Int
+
+  """Go off sale this many minutes before the performance starts."""
+  offSaleOffsetMinutes: Int
+  opensAfter: ID
+  id: ID
+  clientMutationId: String
+}
+
+"""Delete a ticket offer (only possible if it has no tickets)"""
+type DeleteTicketOfferMutation {
+  success: Boolean!
+  errors: [GQLErrorUnion!]
+}
+
+"""
+Copy the ticket offers of a performance to other performances of the same production
+"""
+type CopyTicketOffersMutation {
+  success: Boolean!
+  errors: [GQLErrorUnion!]
+  ticketOffers: [TicketOfferNode]
 }
 
 """Create or update a discount"""
@@ -1909,7 +2063,7 @@ type DiscountRequirementMutationPayload {
 input DiscountRequirementMutationInput {
   number: Int
   discount: ID
-  concessionType: ID
+  ticketType: ID
   id: ID
   clientMutationId: String
 }
@@ -2429,7 +2583,6 @@ type PerformanceSeatGroupMutationPayload {
 input PerformanceSeatGroupMutationInput {
   seatGroup: ID
   performance: ID
-  price: Int
   capacity: Int
   id: ID
   clientMutationId: String
@@ -2516,14 +2669,14 @@ input BookingMutationInput {
   """"""
   tickets: [TicketInputType]
   userEmail: String
+  accessCode: String
   id: ID
   clientMutationId: String
 }
 
 """Input for creating Tickets with mutations."""
 input TicketInputType {
-  seatGroupId: IdInputField!
-  concessionTypeId: IdInputField!
+  offerId: IdInputField
   seatId: IdInputField
   id: IdInputField
 }

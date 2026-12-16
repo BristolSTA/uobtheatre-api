@@ -11,10 +11,6 @@ from uobtheatre.bookings.test.factories import (
     TicketFactory,
     ValueMiscCostFactory,
 )
-from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
-    DiscountRequirementFactory,
-)
 from uobtheatre.payments import transaction_providers
 from uobtheatre.payments.models import Transaction
 from uobtheatre.payments.payables import Payable
@@ -35,6 +31,7 @@ from uobtheatre.reports.reports import (
     require_option,
 )
 from uobtheatre.societies.test.factories import SocietyFactory
+from uobtheatre.tickets.test.factories import TicketOfferFactory
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.utils.exceptions import GQLException
 from uobtheatre.venues.test.factories import SeatGroupFactory
@@ -94,54 +91,33 @@ def create_fixtures():
         performance=booking_1.performance, status=Payable.Status.IN_PROGRESS
     )  # This booking is in progress - it shouldn't show in any reports
 
-    discount_requirement = DiscountRequirementFactory()
-    discount_requirement.discount.performances.add(booking_1.performance)
-    discount_requirement.discount.performances.add(booking_3.performance)
-
-    seat_group_1 = PerformanceSeatingFactory(
+    psg_1 = PerformanceSeatingFactory(
         performance=booking_1.performance,
-        price=1000,
         seat_group=SeatGroupFactory(name="SeatGroup1"),
-    ).seat_group
-    seat_group_2 = PerformanceSeatingFactory(
+    )
+    psg_2 = PerformanceSeatingFactory(
         performance=booking_3.performance,
         seat_group=SeatGroupFactory(name="SeatGroup2"),
-        price=600,
-    ).seat_group
+    )
 
     ValueMiscCostFactory(value=100)
 
-    concession_1 = ConcessionTypeFactory(name="ConessionType1")
+    offer_1 = TicketOfferFactory(
+        performance_seat_group=psg_1,
+        ticket_type__name="ConessionType1",
+        price=1000,
+    )
+    offer_2 = TicketOfferFactory(performance_seat_group=psg_2, price=480)
 
-    TicketFactory(
-        booking=booking_1,
-        seat_group=seat_group_1,
-        concession_type=concession_1,
-    )
-    TicketFactory(
-        booking=booking_2,
-        seat_group=seat_group_1,
-        concession_type=concession_1,
-    )
-    TicketFactory(
-        booking=booking_2,
-        seat_group=seat_group_1,
-        concession_type=concession_1,
-    )
-    TicketFactory(
-        booking=booking_3,
-        seat_group=seat_group_2,
-        concession_type=discount_requirement.concession_type,
-    )
+    TicketFactory(booking=booking_1, offer=offer_1)
+    TicketFactory(booking=booking_2, offer=offer_1)
+    TicketFactory(booking=booking_2, offer=offer_1)
+    TicketFactory(booking=booking_3, offer=offer_2)
     TicketFactory(
         booking=booking_4,
-        seat_group=seat_group_2,
+        offer=TicketOfferFactory(performance_seat_group=psg_2, price=600),
     )
-    TicketFactory(
-        booking=booking_5,
-        seat_group=seat_group_1,
-        concession_type=concession_1,
-    )
+    TicketFactory(booking=booking_5, offer=offer_1)
 
     payment_1 = TransactionFactory(
         pay_object=booking_1,
