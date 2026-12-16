@@ -3591,7 +3591,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 1,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3601,7 +3600,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 1,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3611,7 +3609,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 2,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3621,7 +3618,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 2,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3631,7 +3627,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 3,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3641,7 +3636,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 3,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3651,7 +3645,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 4,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3661,7 +3654,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 4,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3671,7 +3663,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 5,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3681,7 +3672,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 5,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3691,7 +3681,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 6,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3701,7 +3690,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 6,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3711,7 +3699,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 7,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3721,7 +3708,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 7,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3731,7 +3717,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 8,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3741,7 +3726,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 8,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3751,7 +3735,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 9,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3761,7 +3744,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 9,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3771,7 +3753,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 10,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3781,7 +3762,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 10,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3791,7 +3771,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 11,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3801,7 +3780,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 11,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3811,7 +3789,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 12,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3821,7 +3798,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 12,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3831,7 +3807,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 13,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3841,7 +3816,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 13,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3851,7 +3825,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 14,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3861,7 +3834,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 14,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3871,7 +3843,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 15,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3881,7 +3852,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 15,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3891,7 +3861,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 16,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3901,7 +3870,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 16,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3911,7 +3879,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 17,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3921,7 +3888,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 17,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3931,7 +3897,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 18,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3941,7 +3906,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 18,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3951,7 +3915,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 19,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3961,7 +3924,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 19,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3971,7 +3933,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 20,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -3981,7 +3942,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 20,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -3991,7 +3951,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 21,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4001,7 +3960,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 21,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4011,7 +3969,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 22,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4021,7 +3978,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 22,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4031,7 +3987,6 @@
     "fields": {
       "seat_group": 19,
       "performance": 23,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4041,7 +3996,6 @@
     "fields": {
       "seat_group": 20,
       "performance": 23,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4051,7 +4005,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 24,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4061,7 +4014,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 24,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4071,7 +4023,6 @@
     "fields": {
       "seat_group": 19,
       "performance": 25,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4081,7 +4032,6 @@
     "fields": {
       "seat_group": 20,
       "performance": 25,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4091,7 +4041,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 26,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4101,7 +4050,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 26,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4111,7 +4059,6 @@
     "fields": {
       "seat_group": 19,
       "performance": 27,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4121,7 +4068,6 @@
     "fields": {
       "seat_group": 20,
       "performance": 27,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4131,7 +4077,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 28,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4141,7 +4086,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 28,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4151,7 +4095,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 29,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4161,7 +4104,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 29,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4171,7 +4113,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 30,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4181,7 +4122,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 30,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4191,7 +4131,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 31,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4201,7 +4140,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 31,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4211,7 +4149,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 32,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4221,7 +4158,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 32,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4231,7 +4167,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 33,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4241,7 +4176,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 33,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4251,7 +4185,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 34,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4261,7 +4194,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 34,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4271,7 +4203,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 35,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4281,7 +4212,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 35,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4291,7 +4221,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 36,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4301,7 +4230,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 36,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4311,7 +4239,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 37,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4321,7 +4248,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 37,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4331,7 +4257,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 38,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4341,7 +4266,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 38,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4351,7 +4275,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 39,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4361,7 +4284,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 39,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4371,7 +4293,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 40,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4381,7 +4302,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 40,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4391,7 +4311,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 41,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4401,7 +4320,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 41,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4411,7 +4329,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 42,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4421,7 +4338,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 42,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4431,7 +4347,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 43,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4441,7 +4356,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 43,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4451,7 +4365,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 44,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4461,7 +4374,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 44,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4471,7 +4383,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 45,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4481,7 +4392,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 45,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4491,7 +4401,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 46,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4501,7 +4410,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 46,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4511,7 +4419,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 47,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4521,7 +4428,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 47,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4531,7 +4437,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 48,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4541,7 +4446,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 48,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4551,7 +4455,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 49,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4561,7 +4464,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 49,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4571,7 +4473,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 50,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4581,7 +4482,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 50,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4591,7 +4491,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 51,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4601,7 +4500,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 51,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4611,7 +4509,6 @@
     "fields": {
       "seat_group": 16,
       "performance": 52,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4621,7 +4518,6 @@
     "fields": {
       "seat_group": 17,
       "performance": 52,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4631,7 +4527,6 @@
     "fields": {
       "seat_group": 19,
       "performance": 53,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4641,7 +4536,6 @@
     "fields": {
       "seat_group": 20,
       "performance": 53,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4651,7 +4545,6 @@
     "fields": {
       "seat_group": 19,
       "performance": 54,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4661,7 +4554,6 @@
     "fields": {
       "seat_group": 20,
       "performance": 54,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4671,7 +4563,6 @@
     "fields": {
       "seat_group": 19,
       "performance": 55,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4681,7 +4572,6 @@
     "fields": {
       "seat_group": 20,
       "performance": 55,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4691,7 +4581,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 56,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4701,7 +4590,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 56,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4711,7 +4599,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 57,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4721,7 +4608,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 57,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4731,7 +4617,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 58,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4741,7 +4626,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 58,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4751,7 +4635,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 59,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4761,7 +4644,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 59,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4771,7 +4653,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 60,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4781,7 +4662,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 60,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4791,7 +4671,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 61,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4801,7 +4680,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 61,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4811,7 +4689,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 62,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4821,7 +4698,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 62,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4831,7 +4707,6 @@
     "fields": {
       "seat_group": 7,
       "performance": 63,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4841,7 +4716,6 @@
     "fields": {
       "seat_group": 8,
       "performance": 63,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4851,7 +4725,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 64,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4861,7 +4734,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 64,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4871,7 +4743,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 65,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4881,7 +4752,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 65,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4891,7 +4761,6 @@
     "fields": {
       "seat_group": 22,
       "performance": 66,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4901,7 +4770,6 @@
     "fields": {
       "seat_group": 23,
       "performance": 66,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4911,7 +4779,6 @@
     "fields": {
       "seat_group": 4,
       "performance": 67,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4921,7 +4788,6 @@
     "fields": {
       "seat_group": 5,
       "performance": 67,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4931,7 +4797,6 @@
     "fields": {
       "seat_group": 13,
       "performance": 68,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4941,7 +4806,6 @@
     "fields": {
       "seat_group": 14,
       "performance": 68,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4951,7 +4815,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 69,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4961,7 +4824,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 69,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4971,7 +4833,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 70,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -4981,7 +4842,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 70,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -4991,7 +4851,6 @@
     "fields": {
       "seat_group": 10,
       "performance": 71,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -5001,7 +4860,6 @@
     "fields": {
       "seat_group": 11,
       "performance": 71,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -5011,7 +4869,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 72,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -5021,7 +4878,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 72,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -5031,7 +4887,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 73,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -5041,7 +4896,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 73,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -5051,7 +4905,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 74,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -5061,7 +4914,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 74,
-      "price": 2000,
       "capacity": 8
     }
   },
@@ -5071,7 +4923,6 @@
     "fields": {
       "seat_group": 1,
       "performance": 75,
-      "price": 1400,
       "capacity": 12
     }
   },
@@ -5081,7 +4932,6 @@
     "fields": {
       "seat_group": 2,
       "performance": 75,
-      "price": 2000,
       "capacity": 8
     }
   }

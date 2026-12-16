@@ -81,8 +81,8 @@ seed: ## Seed the db with some example data
 		uobtheatre/users/fixtures.json \
 		uobtheatre/societies/fixtures.json \
 		uobtheatre/venues/fixtures.json \
-		uobtheatre/discounts/fixtures.json \
 		uobtheatre/productions/fixtures.json \
+		uobtheatre/tickets/fixtures.json \
 		uobtheatre/bookings/fixtures.json \
 		uobtheatre/payments/fixtures.json \
 		uobtheatre/finance/fixtures.json \
