@@ -37,14 +37,32 @@ def get_ticket_type_map(
 
 
 class Discount(models.Model):
-    """A group discount which can be applied to a performance's booking.
+    """A group discount which can be applied to a bookings.
 
-    Discounts can be applied to a number of performances. They contain a
-    percentage, which is the percentage taken off the price of the tickets
-    which meet the discount's requirements.
+    A discount is only applied to a booking if all of the following are true:
+    - The booking is for a performance which the discount applies to (Discount.performances)
+    - The booking meets all the discount requirements (list of Discount.requirements)
 
-    A Discount requires a list of DiscountRequiements to be met in order to be
-    eligible for a given booking.
+    Discounts apply a percentage discount to the price of the tickets they cover.
+
+    For example, a booking of:
+    - 3x adult tickets
+    - 2x child tickets
+    - 1x student ticket
+
+    With a 'family' discount of 50% off:
+    - 2x adult tickets
+    - 2x child tickets
+
+    Would result in a booking priced at:
+    - 1x adult ticket at full price
+    - 2x adult tickets at 50% price
+    - 2x child tickets at 50% price
+    - 1x student ticket at full price
+
+    Multiple discounts can be applied to a booking,
+    but each ticket can only be used in a single discount.
+    The best discount combination is selected for the booking.
     """
 
     name = models.CharField(max_length=255, null=True)
@@ -120,19 +138,17 @@ class Discount(models.Model):
 
 
 class DiscountRequirement(models.Model):
-    """A requirement for a discount to be eligible for a booking.
+    """A single requirement for a discount.
 
-    Discount have many discount requirement. A DiscountRequirement stores a
-    number of a given ticket type required by the booking. If all the
-    requirements are met then the discount can be applied to the booking.
+    A discount requirement only maps to a single ticket type. For a discount
+    to require multiple ticket types, it must have multiple requirements.
+    
+    If multiple requirements are set, they must all be met.
 
     For example:
         - 2x adult
         - 1x student
     are both valid discount requirements.
-
-    A discount requirement only maps to a single ticket type. For a discount
-    to require multiple ticket types, it must have multiple requirements.
 
     Note:
         Each ticket can only be used in a single discount.
@@ -150,10 +166,10 @@ class DiscountRequirement(models.Model):
 
 
 class DiscountCombination:
-    """A wrapper for a list of dicounts
+    """A wrapper for a list of discounts
 
     When discounts are applied to a booking, the best discount combination is
-    selected (set of dicounts). A discount combination is simply a list of
+    selected (set of discounts). A discount combination is simply a list of
     discounts.
     """
 

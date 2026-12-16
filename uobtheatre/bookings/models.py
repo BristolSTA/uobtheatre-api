@@ -368,7 +368,7 @@ class Booking(TimeStampedMixin, Payable):
     def get_price_with_discount_combination(
         self, discounts: DiscountCombination
     ) -> int:
-        """Price with a DiscoutnCombination applied
+        """Price with a DiscountCombination applied
 
         Given a discount combination return the price of the booking in penies
         with that discount combination applied. The DiscountCombination must be
