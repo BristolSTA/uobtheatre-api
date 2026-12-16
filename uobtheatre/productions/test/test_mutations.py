@@ -195,6 +195,74 @@ def test_production_mutation_create_update(gql_client, with_permission):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "input_value, expected_success, expected_link",
+    [
+        (
+            '"https://issuu.com/sta/programme"',
+            True,
+            "https://issuu.com/sta/programme",
+        ),
+        ('"issuu.com/sta/programme"', True, "https://issuu.com/sta/programme"),
+        ('"javascript:alert(1)"', False, "https://example.org/old"),
+        ('"not a url"', False, "https://example.org/old"),
+        ("null", True, None),
+        ('""', True, None),
+    ],
+)
+def test_production_mutation_digital_programme_link(
+    gql_client, input_value, expected_success, expected_link
+):
+    production = ProductionFactory(
+        status=Production.Status.DRAFT,
+        digital_programme_link="https://example.org/old",
+    )
+
+    request = """
+        mutation {
+          production(
+            input: {
+                id: "%s"
+                digitalProgrammeLink: %s
+             }
+          ) {
+            success
+            production {
+                digitalProgrammeLink
+            }
+            errors {
+                ...on FieldError {
+                    message
+                    field
+                }
+            }
+         }
+        }
+    """ % (
+        to_global_id("ProductionNode", production.id),
+        input_value,
+    )
+
+    gql_client.login()
+    assign_perm("change_production", gql_client.user, production)
+
+    response = gql_client.execute(request)
+    assert response["data"]["production"]["success"] is expected_success
+
+    if expected_success:
+        assert response["data"]["production"]["production"] == {
+            "digitalProgrammeLink": expected_link
+        }
+    else:
+        assert response["data"]["production"]["errors"][0]["field"] == (
+            "digitalProgrammeLink"
+        )
+
+    production.refresh_from_db()
+    assert production.digital_programme_link == expected_link
+
+
+@pytest.mark.django_db
 def test_production_mutation_warnings(gql_client):
     production = ProductionFactory(status=Production.Status.DRAFT)
     ProductionContentWarning.objects.create(
