@@ -18,7 +18,6 @@ from uobtheatre.bookings.test.factories import (
     ValueMiscCostFactory,
 )
 from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
     DiscountFactory,
     DiscountRequirementFactory,
 )
@@ -28,8 +27,8 @@ from uobtheatre.payments.payables import Payable
 from uobtheatre.payments.test.factories import TransactionFactory
 from uobtheatre.payments.transaction_providers import Card, Cash, SquareOnline
 from uobtheatre.productions.exceptions import (
-    InvalidConcessionTypeException,
     InvalidSeatGroupException,
+    InvalidTicketOfferException,
     NotEnoughCapacityException,
 )
 from uobtheatre.productions.models import (
@@ -45,6 +44,11 @@ from uobtheatre.productions.test.factories import (
     PerformanceFactory,
     ProductionFactory,
     ProductionTeamMemberFactory,
+)
+from uobtheatre.tickets.models import TicketType
+from uobtheatre.tickets.test.factories import (
+    TicketOfferFactory,
+    TicketTypeFactory,
 )
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.utils.validators import ValidationError
@@ -114,60 +118,17 @@ def test_production_duration_with_no_performances():
 
 
 @pytest.mark.django_db
-def test_get_single_discounts():
+def test_performance_ticket_offers():
     performance = PerformanceFactory()
-    # Create a discount
-    discount = DiscountFactory(name="Family")
-    DiscountRequirementFactory(number=1, discount=discount)
-    DiscountRequirementFactory(number=1, discount=discount)
-
-    discount.performances.set([performance])
-
-    assert performance.discounts.count() == 1
-    assert len(performance.get_single_discounts()) == 0
-
-
-@pytest.mark.django_db
-def test_concessions():
-    performance = PerformanceFactory()
-    # Create a discount
-    discount_1 = DiscountFactory(name="Student")
-    DiscountRequirementFactory(discount=discount_1)
-    DiscountRequirementFactory(discount=discount_1)
-
-    discount_2 = DiscountFactory(name="Family")
-    DiscountRequirementFactory(discount=discount_2)
-    DiscountRequirementFactory(discount=discount_2)
-
-    discount_1.performances.set([performance])
-    discount_2.performances.set([performance])
-
-    assert len(performance.concessions()) == 4
-
-
-@pytest.mark.django_db
-def test_price_with_concession():
-    performance = PerformanceFactory()
-    concession_type = ConcessionTypeFactory()
-
-    # Create a discount
-    discount_1 = DiscountFactory(name="Family")
-    DiscountRequirementFactory(
-        discount=discount_1, number=1, concession_type=concession_type
+    offer_1 = TicketOfferFactory(
+        performance_seat_group__performance=performance
     )
-    DiscountRequirementFactory(discount=discount_1, number=1)
-
-    discount_2 = DiscountFactory(name="Student", percentage=0.1)
-    DiscountRequirementFactory(
-        discount=discount_2, number=1, concession_type=concession_type
+    offer_2 = TicketOfferFactory(
+        performance_seat_group__performance=performance
     )
+    TicketOfferFactory()  # On another performance
 
-    psg = PerformanceSeatingFactory(performance=performance, price=20)
-
-    discount_1.performances.set([performance])
-    discount_2.performances.set([performance])
-
-    assert performance.price_with_concession(concession_type, psg) == 18
+    assert set(performance.ticket_offers) == {offer_1, offer_2}
 
 
 @pytest.mark.django_db
@@ -251,14 +212,15 @@ def test_production_is_not_bookable_with_no_performances():
 @pytest.mark.django_db
 def test_production_min_price():
     production = ProductionFactory()
-    performances = [PerformanceFactory() for i in range(3)]
+    performances = [
+        PerformanceFactory(production=production) for i in range(3)
+    ]
 
     for i in range(3):
-        PerformanceSeatingFactory(
-            performance=performances[i], price=10 * (i + 1)
+        TicketOfferFactory(
+            performance_seat_group__performance=performances[i],
+            price=10 * (i + 1),
         )
-
-    production.performances.set(performances)
 
     assert production.min_seat_price() == 10
 
@@ -708,34 +670,59 @@ def test_performance_str(name, start, string):
 @pytest.mark.django_db
 def test_performance_min_price_free_performance():
     performance = PerformanceFactory()
-    PerformanceSeatingFactory(performance=performance, price=0)
-    PerformanceSeatingFactory(performance=performance, price=20)
+    TicketOfferFactory(
+        performance_seat_group__performance=performance, price=0
+    )
+    TicketOfferFactory(
+        performance_seat_group__performance=performance, price=20
+    )
 
     assert performance.min_seat_price() == 0
 
 
 @pytest.mark.django_db
-def test_performance_min_price_with_single_discounts():
+def test_performance_min_price_no_offers():
     performance = PerformanceFactory()
-    PerformanceSeatingFactory(performance=performance, price=30)
-    PerformanceSeatingFactory(performance=performance, price=10)
+    PerformanceSeatingFactory(performance=performance)
 
-    adult = ConcessionTypeFactory(name="adult")
-    child = ConcessionTypeFactory(name="child")
+    assert performance.min_seat_price() is None
 
-    null_discount = DiscountFactory(percentage=0, name="adult")
-    DiscountRequirementFactory(
-        discount=null_discount, number=1, concession_type=adult
+
+@pytest.mark.django_db
+def test_performance_min_price_only_public_available_offers():
+    performance = PerformanceFactory(start=timezone.now() + timedelta(days=2))
+    psg = PerformanceSeatingFactory(performance=performance)
+    TicketOfferFactory(performance_seat_group=psg, price=1000)
+
+    # Staff only, code locked and off sale offers are ignored
+    TicketOfferFactory(
+        performance_seat_group=psg,
+        price=100,
+        ticket_type=TicketTypeFactory(
+            production=performance.production, staff_only=True
+        ),
+    )
+    TicketOfferFactory(
+        performance_seat_group=psg,
+        price=200,
+        ticket_type=TicketTypeFactory(
+            production=performance.production, access_code="FRIENDS"
+        ),
+    )
+    TicketOfferFactory(
+        performance_seat_group=psg,
+        price=300,
+        off_sale_at=timezone.now() - timedelta(hours=1),
     )
 
-    single_discount = DiscountFactory(percentage=0.27, name="child")
-    DiscountRequirementFactory(
-        discount=single_discount, number=1, concession_type=child
+    # Offers which are not on sale yet are included
+    TicketOfferFactory(
+        performance_seat_group=psg,
+        price=500,
+        on_sale_at=timezone.now() + timedelta(days=1),
     )
-    null_discount.performances.set([performance])
-    single_discount.performances.set([performance])
 
-    assert performance.min_seat_price() == 8
+    assert performance.min_seat_price() == 500
 
 
 @pytest.mark.django_db
@@ -862,8 +849,6 @@ def test_performance_validate_tickets(
     seat_groups, performance_capacity, is_valid
 ):
     performance = PerformanceFactory(capacity=performance_capacity)
-    requirement = DiscountRequirementFactory()
-    requirement.discount.performances.set([performance])
 
     tickets_to_book = []
     tickets_to_delete = []
@@ -871,6 +856,9 @@ def test_performance_validate_tickets(
     for seat_group in seat_groups:
         performance_seat_group = PerformanceSeatingFactory(
             performance=performance, capacity=seat_group["capacity"]
+        )
+        offer = TicketOfferFactory(
+            performance_seat_group=performance_seat_group
         )
 
         # Create some bookings which create the existing tickets
@@ -880,27 +868,21 @@ def test_performance_validate_tickets(
             for i in range(math.ceil(number_of_existing_tickets / 2))
         ]
         _ = [
-            TicketFactory(
-                booking=random.choice(bookings),
-                seat_group=performance_seat_group.seat_group,
-            )
+            TicketFactory(booking=random.choice(bookings), offer=offer)
             for _ in range(number_of_existing_tickets)
         ]
 
         # Create the ticket which are being checked
         tickets_to_book.extend(
             [
-                Ticket(
-                    seat_group=performance_seat_group.seat_group,
-                    concession_type=requirement.concession_type,
-                )
+                Ticket.from_offer(offer)
                 for i in range(seat_group["number_of_tickets"])
             ]
         )
 
         tickets_to_delete.extend(
             [
-                Ticket(seat_group=performance_seat_group.seat_group)
+                Ticket.from_offer(offer)
                 for i in range(
                     seat_group.get("number_of_tickets_to_delete", 0)
                 )
@@ -932,9 +914,6 @@ def test_performance_validate_tickets_seat_group_not_in_performance():
         seat_group=SeatGroupFactory(name="Seat Group 3"),
     )
 
-    requirement = DiscountRequirementFactory()
-
-    requirement.discount.performances.set([psg.performance])
     booking = BookingFactory(performance=psg.performance)
 
     # But then try and book a seat group that is not assigned to the performance
@@ -942,7 +921,7 @@ def test_performance_validate_tickets_seat_group_not_in_performance():
         Ticket(
             seat_group=seat_group,
             booking=booking,
-            concession_type=requirement.concession_type,
+            offer=TicketOfferFactory(performance_seat_group=psg),
         )
     ]
 
@@ -956,32 +935,242 @@ def test_performance_validate_tickets_seat_group_not_in_performance():
 
 
 @pytest.mark.django_db
-def test_performance_validate_tickets_concession_type_not_in_performance():
-    # Create a concession type not assigned to the performance
-    concession_type = ConcessionTypeFactory(name="Test concession type")
-
-    # Set up some seat groups for a performance
-    psg = PerformanceSeatingFactory(
-        capacity=100, seat_group=SeatGroupFactory(name="Seat Group 2")
+def test_performance_validate_tickets_offer_not_in_performance():
+    psg = PerformanceSeatingFactory(capacity=100)
+    # An offer on the same seat group, but for another performance
+    other_offer = TicketOfferFactory(
+        performance_seat_group__seat_group=psg.seat_group,
+        ticket_type__name="Other",
     )
 
-    booking = BookingFactory(performance=psg.performance)
+    tickets = [Ticket(seat_group=psg.seat_group, offer=other_offer)]
 
-    # But then try and book a seat group that is not assigned to the performance
-    tickets = [
-        Ticket(
-            seat_group=psg.seat_group,
-            booking=booking,
-            concession_type=concession_type,
-        )
-    ]
-
-    with pytest.raises(InvalidConcessionTypeException) as err:
+    with pytest.raises(InvalidTicketOfferException) as err:
         psg.performance.validate_tickets(tickets=tickets)
 
     assert (
         err.value.message
-        == f"Test concession type are not assigned to the performance {psg.performance}"
+        == f"{other_offer} is not offered for the performance {psg.performance}"
+    )
+
+
+def _bookable_offer(**kwargs):
+    """Create an on sale offer with plenty of capacity"""
+    performance = PerformanceFactory(
+        capacity=100, start=timezone.now() + timedelta(days=1)
+    )
+    psg = PerformanceSeatingFactory(performance=performance, capacity=100)
+    return TicketOfferFactory(performance_seat_group=psg, **kwargs)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "ticket_type_kwargs, offer_kwargs, access_code, message",
+    [
+        (
+            {"staff_only": True, "name": "Comp"},
+            {},
+            None,
+            "Comp tickets can only be booked by the box office",
+        ),
+        (
+            {"access_code": "Friends", "name": "Presale"},
+            {},
+            None,
+            "A valid access code is required to book Presale tickets",
+        ),
+        (
+            {"access_code": "Friends", "name": "Presale"},
+            {},
+            "wrong",
+            "A valid access code is required to book Presale tickets",
+        ),
+        (
+            {"name": "Rush"},
+            {"on_sale_offset_minutes": 60},
+            None,
+            "Rush tickets are not currently on sale",
+        ),
+    ],
+)
+def test_performance_validate_tickets_offer_not_bookable(
+    ticket_type_kwargs, offer_kwargs, access_code, message
+):
+    offer = _bookable_offer(**offer_kwargs)
+    TicketType.objects.filter(pk=offer.ticket_type_id).update(
+        **ticket_type_kwargs
+    )
+    offer.refresh_from_db()
+    user = UserFactory()
+
+    with pytest.raises(InvalidTicketOfferException) as err:
+        offer.performance.validate_tickets(
+            [Ticket.from_offer(offer)], user=user, access_code=access_code
+        )
+    assert err.value.message == message
+
+    # Box office users can book any offer
+    assign_perm("productions.boxoffice", user, offer.performance.production)
+    offer.performance.validate_tickets([Ticket.from_offer(offer)], user=user)
+
+
+@pytest.mark.django_db
+def test_performance_validate_tickets_access_code_case_insensitive():
+    offer = _bookable_offer(ticket_type__access_code="Friends")
+
+    offer.performance.validate_tickets(
+        [Ticket.from_offer(offer)], access_code=" fRIENDS "
+    )
+
+
+@pytest.mark.django_db
+def test_performance_validate_tickets_offer_capacity():
+    offer = _bookable_offer(capacity=3, ticket_type__name="Early Bird")
+    booking = BookingFactory(performance=offer.performance)
+    TicketFactory(booking=booking, offer=offer)
+
+    offer.performance.validate_tickets(
+        [Ticket.from_offer(offer), Ticket.from_offer(offer)]
+    )
+
+    with pytest.raises(NotEnoughCapacityException) as err:
+        offer.performance.validate_tickets(
+            [Ticket.from_offer(offer) for _ in range(3)]
+        )
+    assert err.value.message.startswith(
+        "There are only 2 Early Bird tickets remaining but you have booked 3."
+    )
+
+    # Deleting a ticket of the same offer frees up its place
+    offer.performance.validate_tickets(
+        [Ticket.from_offer(offer) for _ in range(3)],
+        deleted_tickets=list(booking.tickets.all()),
+    )
+
+
+@pytest.mark.django_db
+def test_performance_validate_tickets_max_per_booking():
+    offer = _bookable_offer(
+        ticket_type__name="Rush", ticket_type__max_per_booking=2
+    )
+    booking = BookingFactory(
+        performance=offer.performance, status=Payable.Status.IN_PROGRESS
+    )
+    existing = TicketFactory(booking=booking, offer=offer)
+
+    offer.performance.validate_tickets(
+        [Ticket.from_offer(offer)], user=booking.user, booking=booking
+    )
+
+    with pytest.raises(InvalidTicketOfferException) as err:
+        offer.performance.validate_tickets(
+            [Ticket.from_offer(offer), Ticket.from_offer(offer)],
+            user=booking.user,
+            booking=booking,
+        )
+    assert err.value.message == "You may only book 2 Rush tickets per booking"
+
+    # Fine when an existing ticket is removed
+    offer.performance.validate_tickets(
+        [Ticket.from_offer(offer), Ticket.from_offer(offer)],
+        [existing],
+        user=booking.user,
+        booking=booking,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "scope, other_performance_counts",
+    [
+        (TicketType.UserLimitScope.PRODUCTION, True),
+        (TicketType.UserLimitScope.PERFORMANCE, False),
+    ],
+)
+def test_performance_validate_tickets_max_per_user(
+    scope, other_performance_counts
+):
+    offer = _bookable_offer(
+        ticket_type__name="Student",
+        ticket_type__max_per_user=2,
+        ticket_type__max_per_user_scope=scope,
+    )
+    user = UserFactory()
+
+    # The user has a ticket for this performance in another (paid) booking
+    TicketFactory(
+        booking=BookingFactory(performance=offer.performance, user=user),
+        offer=offer,
+    )
+
+    # And one for another performance of the same production
+    other_performance = PerformanceFactory(
+        production=offer.performance.production
+    )
+    TicketFactory(
+        booking=BookingFactory(performance=other_performance, user=user),
+        offer=TicketOfferFactory(
+            performance_seat_group__performance=other_performance,
+            ticket_type=offer.ticket_type,
+        ),
+    )
+
+    # Tickets of other users and refunded/cancelled bookings don't count
+    TicketFactory(
+        booking=BookingFactory(performance=offer.performance), offer=offer
+    )
+    TicketFactory(
+        booking=BookingFactory(
+            performance=offer.performance,
+            user=user,
+            status=Payable.Status.CANCELLED,
+        ),
+        offer=offer,
+    )
+
+    booking = BookingFactory(
+        performance=offer.performance,
+        user=user,
+        status=Payable.Status.IN_PROGRESS,
+    )
+
+    def validate():
+        offer.performance.validate_tickets(
+            [Ticket.from_offer(offer)], user=user, booking=booking
+        )
+
+    if other_performance_counts:
+        with pytest.raises(InvalidTicketOfferException) as err:
+            validate()
+        assert (
+            err.value.message
+            == "You may only book 2 Student tickets per production"
+        )
+    else:
+        validate()
+
+    # Over the limit either way with two more
+    with pytest.raises(InvalidTicketOfferException):
+        offer.performance.validate_tickets(
+            [Ticket.from_offer(offer), Ticket.from_offer(offer)],
+            user=user,
+            booking=booking,
+        )
+
+
+@pytest.mark.django_db
+def test_performance_validate_tickets_limits_ignored_for_staff():
+    offer = _bookable_offer(
+        ticket_type__max_per_booking=1, ticket_type__max_per_user=1
+    )
+    user = UserFactory()
+    assign_perm("productions.boxoffice", user, offer.performance.production)
+    booking = BookingFactory(performance=offer.performance, user=user)
+
+    offer.performance.validate_tickets(
+        [Ticket.from_offer(offer) for _ in range(3)],
+        user=user,
+        booking=booking,
     )
 
 
@@ -1067,7 +1256,6 @@ def test_performance_seat_group_default_capacity():
     args = {
         "seat_group": SeatGroupFactory(capacity=100),
         "performance": PerformanceFactory(),
-        "price": 10,
     }
 
     performance = PerformanceSeatGroup(**args)
@@ -1330,11 +1518,11 @@ def test_performance_validate_without_possible_tickets():
     performance = PerformanceFactory()
     assert performance.validate() is not None
 
-    PerformanceSeatingFactory(performance=performance)
+    psg = PerformanceSeatingFactory(performance=performance)
 
     assert performance.validate() is not None
 
-    performance.discounts.add(DiscountFactory())
+    TicketOfferFactory(performance_seat_group=psg)
     assert performance.validate() is None
 
 

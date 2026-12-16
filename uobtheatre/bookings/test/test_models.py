@@ -20,7 +20,6 @@ from uobtheatre.bookings.test.factories import (
 )
 from uobtheatre.discounts.models import DiscountCombination
 from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
     DiscountFactory,
     DiscountRequirementFactory,
 )
@@ -38,6 +37,10 @@ from uobtheatre.productions.test.factories import (
     PerformanceFactory,
     ProductionFactory,
 )
+from uobtheatre.tickets.test.factories import (
+    TicketOfferFactory,
+    TicketTypeFactory,
+)
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.utils.exceptions import GQLException
 from uobtheatre.utils.test_utils import (
@@ -52,15 +55,15 @@ from uobtheatre.venues.test.factories import (
 
 
 @pytest.mark.django_db
-def test_is_valid_single_discount():
+def test_is_valid_single_ticket_discount():
     booking = BookingFactory()
     discount = DiscountFactory()
-    discount.performance = booking.performance
+    discount.performances.set([booking.performance])
 
     # Create a discount that requires one student
-    concession_type_student = ConcessionTypeFactory(name="Student")
+    ticket_type_student = TicketTypeFactory(name="Student")
     DiscountRequirementFactory(
-        concession_type=concession_type_student, number=1, discount=discount
+        ticket_type=ticket_type_student, number=1, discount=discount
     )
 
     # When no seats are booked assert this discount cannot be applied
@@ -75,7 +78,7 @@ def test_is_valid_single_discount():
     )
 
     # When a student seat is booked assert this discount can be applied
-    TicketFactory(booking=booking, concession_type=concession_type_student)
+    TicketFactory(booking=booking, ticket_type=ticket_type_student)
     assert booking.is_valid_discount_combination(
         DiscountCombination((discount,))
     )
@@ -85,16 +88,16 @@ def test_is_valid_single_discount():
 def test_is_valid_multi_discount():
     booking = BookingFactory()
     discount = DiscountFactory()
-    discount.performance = booking.performance
+    discount.performances.set([booking.performance])
 
-    # Create a discount that requires one student
-    concession_type_student = ConcessionTypeFactory(name="Student")
-    concession_type_adult = ConcessionTypeFactory(name="Adult")
+    # Create a discount that requires two students and an adult
+    ticket_type_student = TicketTypeFactory(name="Student")
+    ticket_type_adult = TicketTypeFactory(name="Adult")
     DiscountRequirementFactory(
-        concession_type=concession_type_student, number=2, discount=discount
+        ticket_type=ticket_type_student, number=2, discount=discount
     )
     DiscountRequirementFactory(
-        concession_type=concession_type_adult, number=1, discount=discount
+        ticket_type=ticket_type_adult, number=1, discount=discount
     )
 
     # When no seats are booked assert this discount cannot be applied
@@ -104,18 +107,36 @@ def test_is_valid_multi_discount():
 
     # When only one student seat is booked and two adult seat assert this
     # discount cannot be applied
-    TicketFactory(booking=booking, concession_type=concession_type_adult)
-    TicketFactory(booking=booking, concession_type=concession_type_adult)
-    TicketFactory(booking=booking, concession_type=concession_type_student)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult)
+    TicketFactory(booking=booking, ticket_type=ticket_type_student)
     assert not booking.is_valid_discount_combination(
         DiscountCombination((discount,))
     )
 
     # When a student seat is booked assert this discount can be applied
-    TicketFactory(booking=booking, concession_type=concession_type_student)
+    TicketFactory(booking=booking, ticket_type=ticket_type_student)
     assert booking.is_valid_discount_combination(
         DiscountCombination((discount,))
     )
+
+
+@pytest.mark.django_db
+def test_get_ticket_type_map():
+    booking = BookingFactory()
+    ticket_type_student = TicketTypeFactory(name="Student")
+    ticket_type_adult = TicketTypeFactory(name="Adult")
+
+    assert booking.get_ticket_type_map() == {}
+
+    TicketFactory(booking=booking, ticket_type=ticket_type_student)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult)
+
+    assert booking.get_ticket_type_map() == {
+        ticket_type_student: 1,
+        ticket_type_adult: 2,
+    }
 
 
 @pytest.mark.django_db
@@ -123,20 +144,20 @@ def test_get_valid_discounts():
     performance = PerformanceFactory()
     booking = BookingFactory(performance=performance)
 
-    # Create some concession types
-    concession_type_student = ConcessionTypeFactory(name="Student")
-    concession_type_adult = ConcessionTypeFactory(name="Adult")
+    # Create some ticket types
+    ticket_type_student = TicketTypeFactory(name="Student")
+    ticket_type_adult = TicketTypeFactory(name="Adult")
 
     # Create a family discount - 1 student ticket and 2 adults required
     discount_family = DiscountFactory(name="Family", percentage=0.2)
     discount_family.performances.set([performance])
     DiscountRequirementFactory(
-        concession_type=concession_type_student,
+        ticket_type=ticket_type_student,
         number=1,
         discount=discount_family,
     )
     DiscountRequirementFactory(
-        concession_type=concession_type_adult,
+        ticket_type=ticket_type_adult,
         number=2,
         discount=discount_family,
     )
@@ -145,7 +166,7 @@ def test_get_valid_discounts():
     discount_student = DiscountFactory(name="Student", percentage=0.2)
     discount_student.performances.set([performance])
     DiscountRequirementFactory(
-        concession_type=concession_type_student,
+        ticket_type=ticket_type_student,
         number=1,
         discount=discount_student,
     )
@@ -157,13 +178,13 @@ def test_get_valid_discounts():
     assert booking.get_valid_discounts() == []
 
     # When one student seat is booked the student discount should be available
-    TicketFactory(booking=booking, concession_type=concession_type_student)
+    TicketFactory(booking=booking, ticket_type=ticket_type_student)
     assert booking.get_valid_discounts() == [
         DiscountCombination((discount_student,))
     ]
 
-    TicketFactory(booking=booking, concession_type=concession_type_adult)
-    TicketFactory(booking=booking, concession_type=concession_type_adult)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult)
     assert set(
         map(lambda d: d.discount_combination, booking.get_valid_discounts())
     ) == set(
@@ -173,7 +194,7 @@ def test_get_valid_discounts():
         ]
     )
 
-    TicketFactory(booking=booking, concession_type=concession_type_student)
+    TicketFactory(booking=booking, ticket_type=ticket_type_student)
     assert set(
         map(lambda d: d.discount_combination, booking.get_valid_discounts())
     ) == set(
@@ -192,230 +213,109 @@ def test_get_price():
     performance = PerformanceFactory()
     booking = BookingFactory(performance=performance)
     assert booking.get_price() == 0
+    assert booking.tickets_price() == 0
 
-    # Set seat type price for performance
-    performance_seat_group = PerformanceSeatingFactory(
-        performance=performance, price=500
+    offer = TicketOfferFactory(
+        performance_seat_group__performance=performance, price=500
     )
+    TicketFactory(booking=booking, offer=offer)
+    assert booking.get_price() == 500
 
-    # Create a seat booking
+    TicketFactory(booking=booking, offer=offer)
+    assert booking.get_price() == 1000
+
     TicketFactory(
-        booking=booking, seat_group=performance_seat_group.seat_group
+        booking=booking,
+        offer=TicketOfferFactory(
+            performance_seat_group__performance=performance, price=100
+        ),
     )
+    assert booking.get_price() == 1100
+    assert booking.tickets_price() == 1100
+
+
+@pytest.mark.django_db
+def test_get_price_uses_stored_ticket_price():
+    """Changing an offer's price does not change already booked tickets"""
+    booking = BookingFactory()
+    offer = TicketOfferFactory(
+        performance_seat_group__performance=booking.performance, price=500
+    )
+    TicketFactory(booking=booking, offer=offer)
+
+    offer.price = 900
+    offer.save()
 
     assert booking.get_price() == 500
 
-    TicketFactory(
-        booking=booking, seat_group=performance_seat_group.seat_group
-    )
-    assert booking.get_price() == 1000
-
-    performance_seat_group_2 = PerformanceSeatingFactory(
-        performance=performance, price=100
-    )
-    TicketFactory(
-        booking=booking, seat_group=performance_seat_group_2.seat_group
-    )
-    assert booking.get_price() == 1100
-
 
 @pytest.mark.django_db
-def test_ticket_price():
-    performance = PerformanceFactory()
-    booking = BookingFactory(performance=performance)
+def test_ticket_from_offer():
+    offer = TicketOfferFactory(price=750)
+    seat = SeatFactory()
 
-    # Set seat type price for performance
-    performance_seat_group = PerformanceSeatingFactory(performance=performance)
+    ticket = Ticket.from_offer(offer, seat=seat)
 
-    # Create a seat booking
-    ticket = TicketFactory(
-        booking=booking, seat_group=performance_seat_group.seat_group
-    )
-
-    assert ticket.seat_price() == performance_seat_group.price
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "discount_amount, number_req, seat_group_price, discount_price",
-    [
-        (0.2, 1, 1200, 960),
-        (0.3, 1, 1300, 910),
-        (0, 1, 1200, 1200),
-        (0.2, 2, 1200, 1200),
-    ],
-)
-def test_ticket_discounted_price(
-    discount_amount, number_req, seat_group_price, discount_price
-):
-    performance = PerformanceFactory()
-    booking = BookingFactory(performance=performance)
-
-    test_concession_type = ConcessionTypeFactory(name="Student")
-    discount_student = DiscountFactory(
-        name="Student", percentage=discount_amount
-    )
-    discount_student.performances.set([performance])
-    DiscountRequirementFactory(
-        concession_type=test_concession_type,
-        number=number_req,
-        discount=discount_student,
-    )
-    # Set seat type price for performance
-    performance_seat_group = PerformanceSeatingFactory(
-        performance=performance, price=seat_group_price
-    )
-
-    # Create a seat booking
-    ticket = TicketFactory(
-        booking=booking,
-        concession_type=test_concession_type,
-        seat_group=performance_seat_group.seat_group,
-    )
-
-    assert ticket.discounted_price() == discount_price
-    assert (
-        ticket.discounted_price(performance.single_discounts_map)
-        == discount_price
-    )
-
-
-@pytest.mark.django_db
-def test_ticket_discount_with_discount_map():
-    performance = PerformanceFactory()
-
-    booking = BookingFactory(performance=performance)
-    performance_seat_group = PerformanceSeatingFactory(
-        performance=performance, price=1000
-    )
-
-    concession_type_1 = ConcessionTypeFactory(name="student")
-    concession_type_2 = ConcessionTypeFactory(name="child")
-
-    ticket_1 = TicketFactory(
-        booking=booking,
-        concession_type=concession_type_1,
-        seat_group=performance_seat_group.seat_group,
-    )
-
-    ticket_2 = TicketFactory(
-        booking=booking,
-        concession_type=concession_type_2,
-        seat_group=performance_seat_group.seat_group,
-    )
-
-    single_discounts_map = {
-        concession_type_1: 0.2,
-    }
-
-    assert ticket_1.discounted_price(single_discounts_map) == 800
-    assert ticket_2.discounted_price(single_discounts_map) == 1000
-
-
-@pytest.mark.django_db
-def test_single_discounts_map():
-    performance = PerformanceFactory()
-
-    concession_type_1 = ConcessionTypeFactory()
-    concession_type_2 = ConcessionTypeFactory()
-    concession_type_3 = ConcessionTypeFactory()
-
-    concession_type_1 = ConcessionTypeFactory()
-    discount_1 = DiscountFactory(name="Family")
-    DiscountRequirementFactory(
-        discount=discount_1, number=1, concession_type=concession_type_1
-    )
-
-    discount_2 = DiscountFactory(name="Student")
-    DiscountRequirementFactory(
-        discount=discount_2, number=1, concession_type=concession_type_2
-    )
-
-    discount_3 = DiscountFactory(name="Student")
-    DiscountRequirementFactory(
-        discount=discount_3, number=1, concession_type=concession_type_2
-    )
-    DiscountRequirementFactory(
-        discount=discount_3, number=1, concession_type=concession_type_3
-    )
-
-    discount_1.performances.set([performance])
-    discount_2.performances.set([performance])
-    discount_3.performances.set([performance])
-
-    booking = BookingFactory(performance=performance)
-
-    assert booking.single_discounts_map == performance.single_discounts_map
-    assert performance.single_discounts_map == {
-        concession_type_1: discount_1.percentage,
-        concession_type_2: discount_2.percentage,
-    }
+    assert ticket.pk is None
+    assert ticket.offer == offer
+    assert ticket.price == 750
+    assert ticket.seat_group == offer.performance_seat_group.seat_group
+    assert ticket.seat == seat
+    assert ticket.ticket_type == offer.ticket_type
 
 
 @pytest.mark.django_db
 def test_get_price_with_discount_combination():
-    venue = VenueFactory()
-    performance = PerformanceFactory(venue=venue)
+    performance = PerformanceFactory(venue=VenueFactory())
     booking = BookingFactory(performance=performance)
 
-    concession_type_student = ConcessionTypeFactory(name="Student")
-    concession_type_adult = ConcessionTypeFactory(name="Adult")
+    ticket_type_student = TicketTypeFactory(name="Student")
+    ticket_type_adult = TicketTypeFactory(name="Adult")
 
-    # Set seat type price for performance
-    seating = PerformanceSeatingFactory(performance=performance)
-
-    # Create a seat booking
+    student_price = 1000
+    adult_price = 1500
     TicketFactory(
-        booking=booking,
-        seat_group=seating.seat_group,
-        concession_type=concession_type_student,
+        booking=booking, ticket_type=ticket_type_student, price=student_price
     )
     TicketFactory(
-        booking=booking,
-        seat_group=seating.seat_group,
-        concession_type=concession_type_student,
+        booking=booking, ticket_type=ticket_type_student, price=student_price
     )
 
     # Check price without discount
-    assert booking.get_price() == seating.price * 2
+    assert booking.get_price() == student_price * 2
 
     discount_student = DiscountFactory(name="Student", percentage=0.2)
     discount_student.performances.set([performance])
     DiscountRequirementFactory(
-        concession_type=concession_type_student,
+        ticket_type=ticket_type_student,
         number=1,
         discount=discount_student,
     )
     discount_combination = DiscountCombination((discount_student,))
-    assert discount_student.percentage == 0.2
     assert booking.get_price_with_discount_combination(
         discount_combination
     ) == math.ceil(
-        (seating.price * (1 - discount_student.percentage)) + seating.price
+        (student_price * (1 - discount_student.percentage)) + student_price
     )
 
-    discount_family = DiscountFactory(name="Family", percentage=0.2)
+    discount_family = DiscountFactory(name="Family", percentage=0.1)
     discount_family.performances.set([performance])
     DiscountRequirementFactory(
-        concession_type=concession_type_student,
+        ticket_type=ticket_type_student,
         number=1,
         discount=discount_family,
     )
     DiscountRequirementFactory(
-        concession_type=concession_type_adult,
+        ticket_type=ticket_type_adult,
         number=2,
         discount=discount_family,
     )
 
     TicketFactory(
-        booking=booking,
-        seat_group=seating.seat_group,
-        concession_type=concession_type_adult,
+        booking=booking, ticket_type=ticket_type_adult, price=adult_price
     )
     TicketFactory(
-        booking=booking,
-        seat_group=seating.seat_group,
-        concession_type=concession_type_adult,
+        booking=booking, ticket_type=ticket_type_adult, price=adult_price
     )
 
     discount_combination = DiscountCombination(
@@ -423,9 +323,10 @@ def test_get_price_with_discount_combination():
     )
     assert (
         booking.get_price_with_discount_combination(discount_combination)
-        # Price is calculated a ticket level so each ticket price should be rounded individually
-        == math.ceil(seating.price * (1 - discount_student.percentage))
-        + (3 * math.ceil(seating.price * (1 - discount_family.percentage)))
+        # The discount is applied to each ticket's own price
+        == math.ceil(student_price * (1 - discount_student.percentage))
+        + math.ceil(student_price * (1 - discount_family.percentage))
+        + (2 * math.ceil(adult_price * (1 - discount_family.percentage)))
     )
 
 
@@ -433,27 +334,21 @@ def test_get_price_with_discount_combination():
 def test_get_best_discount_combination():
     performance = PerformanceFactory()
     booking = BookingFactory(performance=performance)
-    venue = VenueFactory()
 
-    # Create some concession types
-    concession_type_student = ConcessionTypeFactory(name="Student")
-    concession_type_adult = ConcessionTypeFactory(name="Adult")
-
-    seat_group = SeatGroupFactory(venue=venue)
-
-    # Set seat type price for performance
-    PerformanceSeatingFactory(performance=performance, seat_group=seat_group)
+    # Create some ticket types
+    ticket_type_student = TicketTypeFactory(name="Student")
+    ticket_type_adult = TicketTypeFactory(name="Adult")
 
     # Create a family discount - 1 student ticket and 2 adults required
     discount_family = DiscountFactory(name="Family", percentage=0.2)
     discount_family.performances.set([performance])
     DiscountRequirementFactory(
-        concession_type=concession_type_student,
+        ticket_type=ticket_type_student,
         number=1,
         discount=discount_family,
     )
     DiscountRequirementFactory(
-        concession_type=concession_type_adult,
+        ticket_type=ticket_type_adult,
         number=2,
         discount=discount_family,
     )
@@ -462,31 +357,15 @@ def test_get_best_discount_combination():
     discount_student = DiscountFactory(name="Student", percentage=0.2)
     discount_student.performances.set([performance])
     DiscountRequirementFactory(
-        concession_type=concession_type_student,
+        ticket_type=ticket_type_student,
         number=1,
         discount=discount_student,
     )
 
-    TicketFactory(
-        booking=booking,
-        concession_type=concession_type_student,
-        seat_group=seat_group,
-    )
-    TicketFactory(
-        booking=booking,
-        concession_type=concession_type_adult,
-        seat_group=seat_group,
-    )
-    TicketFactory(
-        booking=booking,
-        concession_type=concession_type_adult,
-        seat_group=seat_group,
-    )
-    TicketFactory(
-        booking=booking,
-        concession_type=concession_type_student,
-        seat_group=seat_group,
-    )
+    TicketFactory(booking=booking, ticket_type=ticket_type_student, price=1000)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult, price=1000)
+    TicketFactory(booking=booking, ticket_type=ticket_type_adult, price=1000)
+    TicketFactory(booking=booking, ticket_type=ticket_type_student, price=1000)
 
     assert booking.performance.discounts.count() == 2
 
@@ -503,25 +382,6 @@ def test_get_best_discount_combination():
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "students, adults, is_single",
-    [
-        (1, 0, True),
-        (0, 1, True),
-        (2, 1, False),
-        (0, 0, False),
-    ],
-)
-def test_is_single_discount(students, adults, is_single):
-    # Create a discount
-    discount = DiscountFactory(name="Family")
-    DiscountRequirementFactory(number=students, discount=discount)
-    DiscountRequirementFactory(number=adults, discount=discount)
-
-    assert discount.is_single_discount() == is_single
-
-
-@pytest.mark.django_db
 def test_str_discount():
     discount = DiscountFactory(percentage=0.12, name="student")
     assert str(discount) == "12.0% off for student"
@@ -534,9 +394,9 @@ def test_str_booking():
 
 
 @pytest.mark.django_db
-def test_str_concession_type():
-    concession_type = ConcessionTypeFactory()
-    assert str(concession_type) == concession_type.name
+def test_str_ticket():
+    ticket = TicketFactory(ticket_type=TicketTypeFactory(name="Student"))
+    assert str(ticket) == f"{ticket.seat_group.name} | Student"
 
 
 @pytest.mark.django_db
@@ -545,10 +405,7 @@ def test_percentage_misc_cost_value():
 
     # Create a booking costing £12
     booking = BookingFactory()
-    psg = PerformanceSeatingFactory(
-        performance=booking.performance, price=1200
-    )
-    TicketFactory(booking=booking, seat_group=psg.seat_group)
+    TicketFactory(booking=booking, price=1200)
 
     assert misc_cost.get_value(booking) == 240
 
@@ -560,10 +417,7 @@ def test_misc_costs_value():
 
     # Create a booking costing £12
     booking = BookingFactory()
-    psg = PerformanceSeatingFactory(
-        performance=booking.performance, price=1200
-    )
-    TicketFactory(booking=booking, seat_group=psg.seat_group)
+    TicketFactory(booking=booking, price=1200)
     assert booking.misc_costs_value == 320
 
 
@@ -583,16 +437,23 @@ def test_subtotal_with_group_discounts():
 
 
 @pytest.mark.django_db
+def test_subtotal_without_group_discounts():
+    booking = BookingFactory()
+    TicketFactory(booking=booking, price=1200)
+    TicketFactory(booking=booking, price=800)
+
+    assert booking.subtotal == 2000
+    assert booking.discount_value() == 0
+
+
+@pytest.mark.django_db
 def test_total():
     ValueMiscCostFactory(value=200)
     PercentageMiscCostFactory(percentage=0.1)
 
     # Create a booking costing £12
     booking = BookingFactory()
-    psg = PerformanceSeatingFactory(
-        performance=booking.performance, price=1200
-    )
-    ticket = TicketFactory(booking=booking, seat_group=psg.seat_group)
+    ticket = TicketFactory(booking=booking, price=1200)
     assert ticket.booking.total == 1520
 
 
@@ -609,10 +470,7 @@ def test_total_with_admin_discount(
 
     # Create a booking costing £12
     booking = BookingFactory(admin_discount_percentage=admin_discount)
-    psg = PerformanceSeatingFactory(
-        performance=booking.performance, price=1200
-    )
-    ticket = TicketFactory(booking=booking, seat_group=psg.seat_group)
+    ticket = TicketFactory(booking=booking, price=1200)
     assert booking.misc_costs_value == expected_misc_costs_value
     assert ticket.booking.total == expected_price
 
@@ -670,13 +528,13 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -684,13 +542,13 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -704,13 +562,13 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -718,7 +576,7 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
@@ -727,7 +585,7 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 }
@@ -739,7 +597,7 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
@@ -747,20 +605,20 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
             [
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 }
             ],
@@ -772,13 +630,13 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -788,13 +646,13 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -807,24 +665,24 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
@@ -836,7 +694,7 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
@@ -844,21 +702,21 @@ def test_misc_cost_constraints(value, percentage, error):
             [
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 }
             ],
             [
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 }
             ],
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 1,
                 },
@@ -876,12 +734,16 @@ def test_booking_ticket_diff(
 ):
     SeatGroupFactory(id=1)
     SeatGroupFactory(id=2)
-    ConcessionTypeFactory(id=1)
-    ConcessionTypeFactory(id=2)
     SeatFactory(id=1)
     SeatFactory(id=2)
 
     booking = BookingFactory()
+    TicketOfferFactory(
+        id=1, performance_seat_group__performance=booking.performance
+    )
+    TicketOfferFactory(
+        id=2, performance_seat_group__performance=booking.performance
+    )
 
     _ = [TicketFactory(booking=booking, **ticket) for ticket in existing_list]
     new_tickets = [Ticket(**ticket) for ticket in new_list]

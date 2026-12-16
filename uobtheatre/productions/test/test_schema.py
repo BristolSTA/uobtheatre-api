@@ -13,10 +13,6 @@ from uobtheatre.bookings.test.factories import (
     PerformanceSeatingFactory,
     TicketFactory,
 )
-from uobtheatre.discounts.test.factories import (
-    DiscountFactory,
-    DiscountRequirementFactory,
-)
 from uobtheatre.payments.payables import Payable
 from uobtheatre.payments.test.factories import TransactionFactory
 from uobtheatre.productions.models import Performance, Production
@@ -29,6 +25,10 @@ from uobtheatre.productions.test.factories import (
     ProductionTeamMemberFactory,
     RelaxedCategoryFactory,
     create_production,
+)
+from uobtheatre.tickets.test.factories import (
+    TicketOfferFactory,
+    TicketTypeFactory,
 )
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.utils.schema import from_global_id
@@ -596,10 +596,7 @@ def test_production_and_performance_sales_breakdowns(gql_client):
     booking = BookingFactory(
         performance=performance, status=Payable.Status.IN_PROGRESS
     )
-    perf_seat_group = PerformanceSeatingFactory(
-        performance=performance, price=100
-    )
-    TicketFactory(booking=booking, seat_group=perf_seat_group.seat_group)
+    TicketFactory(booking=booking, price=100)
     TransactionFactory(
         pay_object=booking, value=booking.total, app_fee=0, provider_fee=0
     )
@@ -1124,31 +1121,29 @@ def test_tickets_breakdown(gql_client, with_perms):
         performance=performance
     )
 
-    # Create a discount
-    discount_1 = DiscountFactory(name="Family", percentage=0.2)
-    discount_1.performances.set([performance])
-    discount_requirement_1 = DiscountRequirementFactory(
-        discount=discount_1, number=1
+    adult = TicketTypeFactory(production=performance.production, name="Adult")
+    student = TicketTypeFactory(
+        production=performance.production, name="Student"
     )
-
-    # Create a different
-    discount_2 = DiscountFactory(name="Family 2", percentage=0.3)
-    discount_2.performances.set([performance])
-    discount_requirement_2 = DiscountRequirementFactory(
-        discount=discount_2, number=1
+    offer_1 = TicketOfferFactory(
+        performance_seat_group=performance_seat_group_1,
+        ticket_type=adult,
+        price=1000,
+    )
+    offer_2 = TicketOfferFactory(
+        performance_seat_group=performance_seat_group_1,
+        ticket_type=student,
+        price=700,
+    )
+    offer_3 = TicketOfferFactory(
+        performance_seat_group=performance_seat_group_2,
+        ticket_type=adult,
+        price=1500,
     )
 
     # Create booking
-
     booking = BookingFactory(performance=performance)
-    [
-        TicketFactory(
-            booking=booking,
-            seat_group=performance_seat_group_1.seat_group,
-            concession_type=discount_requirement_1.concession_type,
-        )
-        for _ in range(10)
-    ]
+    _ = [TicketFactory(booking=booking, offer=offer_1) for _ in range(10)]
 
     if with_perms:
         gql_client.login().user.assign_perm(
@@ -1166,10 +1161,10 @@ def test_tickets_breakdown(gql_client, with_perms):
                   seatGroup {
                     id
                   }
-                  concessionTypes {
+                  offers {
+                    id
                     price
-                    pricePounds
-                    concessionType {
+                    ticketType {
                       id
                     }
                   }
@@ -1179,6 +1174,15 @@ def test_tickets_breakdown(gql_client, with_perms):
           }
         }
         """)
+
+    def offer_dict(offer):
+        return {
+            "id": to_global_id("TicketOfferNode", offer.id),
+            "price": offer.price,
+            "ticketType": {
+                "id": to_global_id("TicketTypeNode", offer.ticket_type.id)
+            },
+        }
 
     assert response == {
         "data": {
@@ -1194,47 +1198,9 @@ def test_tickets_breakdown(gql_client, with_perms):
                                     "capacityRemaining": performance.seat_group_capacity_remaining(
                                         performance_seat_group_1.seat_group
                                     ),
-                                    "concessionTypes": [
-                                        {
-                                            "concessionType": {
-                                                "id": to_global_id(
-                                                    "ConcessionTypeNode",
-                                                    discount_requirement_1.concession_type.id,
-                                                ),
-                                            },
-                                            "price": math.ceil(
-                                                0.8
-                                                * performance_seat_group_1.price
-                                            ),
-                                            "pricePounds": "%.2f"
-                                            % (
-                                                math.ceil(
-                                                    0.8
-                                                    * performance_seat_group_1.price
-                                                )
-                                                / 100
-                                            ),
-                                        },
-                                        {
-                                            "concessionType": {
-                                                "id": to_global_id(
-                                                    "ConcessionTypeNode",
-                                                    discount_requirement_2.concession_type.id,
-                                                ),
-                                            },
-                                            "price": math.ceil(
-                                                0.7
-                                                * performance_seat_group_1.price
-                                            ),
-                                            "pricePounds": "%.2f"
-                                            % (
-                                                math.ceil(
-                                                    0.7
-                                                    * performance_seat_group_1.price
-                                                )
-                                                / 100
-                                            ),
-                                        },
+                                    "offers": [
+                                        offer_dict(offer_1),
+                                        offer_dict(offer_2),
                                     ],
                                     "seatGroup": {
                                         "id": to_global_id(
@@ -1250,48 +1216,7 @@ def test_tickets_breakdown(gql_client, with_perms):
                                     "capacityRemaining": performance.seat_group_capacity_remaining(
                                         performance_seat_group_2.seat_group
                                     ),
-                                    "concessionTypes": [
-                                        {
-                                            "concessionType": {
-                                                "id": to_global_id(
-                                                    "ConcessionTypeNode",
-                                                    discount_requirement_1.concession_type.id,
-                                                ),
-                                            },
-                                            "price": math.ceil(
-                                                0.8
-                                                * performance_seat_group_2.price
-                                            ),
-                                            "pricePounds": "%.2f"
-                                            % (
-                                                math.ceil(
-                                                    0.8
-                                                    * performance_seat_group_2.price
-                                                )
-                                                / 100
-                                            ),
-                                        },
-                                        {
-                                            "concessionType": {
-                                                "id": to_global_id(
-                                                    "ConcessionTypeNode",
-                                                    discount_requirement_2.concession_type.id,
-                                                ),
-                                            },
-                                            "price": math.ceil(
-                                                0.7
-                                                * performance_seat_group_2.price
-                                            ),
-                                            "pricePounds": "%.2f"
-                                            % (
-                                                math.ceil(
-                                                    0.7
-                                                    * performance_seat_group_2.price
-                                                )
-                                                / 100
-                                            ),
-                                        },
-                                    ],
+                                    "offers": [offer_dict(offer_3)],
                                     "seatGroup": {
                                         "id": to_global_id(
                                             "SeatGroupNode",
@@ -1306,6 +1231,65 @@ def test_tickets_breakdown(gql_client, with_perms):
             }
         },
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "access_code, is_boxoffice, expected_offers",
+    [
+        (None, False, ["public"]),
+        ("wrong", False, ["public"]),
+        ("PRESALE", False, ["public", "presale"]),
+        (None, True, ["public", "presale", "staff", "closed"]),
+    ],
+)
+def test_ticket_options_offer_visibility(
+    gql_client, access_code, is_boxoffice, expected_offers
+):
+    performance = PerformanceFactory()
+    psg = PerformanceSeatingFactory(performance=performance)
+    offers = {
+        "public": TicketOfferFactory(performance_seat_group=psg),
+        "presale": TicketOfferFactory(
+            performance_seat_group=psg, ticket_type__access_code="presale"
+        ),
+        "staff": TicketOfferFactory(
+            performance_seat_group=psg, ticket_type__staff_only=True
+        ),
+        "closed": TicketOfferFactory(
+            performance_seat_group=psg,
+            off_sale_at=timezone.now() - datetime.timedelta(minutes=1),
+        ),
+    }
+
+    gql_client.login()
+    if is_boxoffice:
+        assign_perm(
+            "productions.boxoffice", gql_client.user, performance.production
+        )
+
+    response = gql_client.execute(
+        """
+        query($id: ID!, $code: String) {
+          performance(id: $id) {
+            ticketOptions {
+              offers(accessCode: $code) {
+                id
+              }
+            }
+          }
+        }
+        """,
+        variable_values={
+            "id": to_global_id("PerformanceNode", performance.id),
+            "code": access_code,
+        },
+    )
+
+    assert response["data"]["performance"]["ticketOptions"][0]["offers"] == [
+        {"id": to_global_id("TicketOfferNode", offers[name].id)}
+        for name in expected_offers
+    ]
 
 
 @pytest.mark.django_db

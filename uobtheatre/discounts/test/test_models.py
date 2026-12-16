@@ -3,11 +3,11 @@ from django.core.exceptions import ValidationError
 
 from uobtheatre.discounts.models import Discount, DiscountRequirement
 from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
     DiscountFactory,
     DiscountRequirementFactory,
 )
 from uobtheatre.productions.test.factories import PerformanceFactory
+from uobtheatre.tickets.test.factories import TicketTypeFactory
 
 
 @pytest.mark.django_db
@@ -25,7 +25,7 @@ def test_cannot_create_2_discounts_with_the_same_requirements():
 
     DiscountRequirementFactory(
         discount=dis_2,
-        concession_type=requirement_1.concession_type,
+        ticket_type=requirement_1.ticket_type,
         number=requirement_1.number,
     )
 
@@ -46,7 +46,7 @@ def test_cannot_create_2_discounts_with_the_same_requirements():
 def test_discount_with_requirements_and_performances(
     num_requirements, same_performance
 ):
-    concessions = [ConcessionTypeFactory() for _ in range(num_requirements)]
+    ticket_types = [TicketTypeFactory() for _ in range(num_requirements)]
     performance_1 = PerformanceFactory()
     performance_2 = PerformanceFactory()
 
@@ -59,14 +59,14 @@ def test_discount_with_requirements_and_performances(
 
     dis_1.requirements.set(
         [
-            DiscountRequirementFactory(concession_type=concession)
-            for concession in concessions
+            DiscountRequirementFactory(ticket_type=ticket_type)
+            for ticket_type in ticket_types
         ]
     )
     dis_2.requirements.set(
         [
-            DiscountRequirement(concession_type=concession, number=1)
-            for concession in concessions
+            DiscountRequirement(ticket_type=ticket_type, number=1)
+            for ticket_type in ticket_types
         ],
         bulk=False,
     )
@@ -84,3 +84,18 @@ def test_discount_without_exclusion_unique_requirement():
     dis_2 = DiscountFactory()
 
     dis_2.validate_unique()
+
+
+@pytest.mark.django_db
+def test_discount_get_ticket_type_map():
+    discount = DiscountFactory()
+    requirement_1 = DiscountRequirementFactory(discount=discount, number=2)
+    requirement_2 = DiscountRequirementFactory(discount=discount, number=1)
+    DiscountRequirementFactory(
+        discount=discount, number=1, ticket_type=requirement_2.ticket_type
+    )
+
+    assert discount.get_ticket_type_map() == {
+        requirement_1.ticket_type: 2,
+        requirement_2.ticket_type: 2,
+    }

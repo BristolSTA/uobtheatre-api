@@ -23,10 +23,7 @@ def test_create_and_refund_booking(square_client: Client):
     # Create a booking with a seat costing 1200 and a misc cost of 100
     ValueMiscCostFactory(value=100)
     booking = BookingFactory(status=Payable.Status.IN_PROGRESS)
-    psg = PerformanceSeatingFactory(
-        performance=booking.performance, price=1200
-    )
-    TicketFactory(booking=booking, seat_group=psg.seat_group)
+    TicketFactory(booking=booking, price=1200)
 
     payment_method = SquareOnline(
         nonce="cnon:card-nonce-ok", idempotency_key=str(uuid.uuid4())

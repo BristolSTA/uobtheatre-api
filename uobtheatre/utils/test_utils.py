@@ -92,7 +92,7 @@ def ticket_list_dict_gen(ticket_list):
     for ticket in ticket_list:
         ticket_key = (
             ticket.seat_group.id,
-            ticket.concession_type.id,
+            ticket.offer.id,
             ticket.seat.id,
         )
         if ticket_key in ticket_dict:

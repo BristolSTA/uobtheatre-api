@@ -1,10 +1,6 @@
 import factory
 
-from uobtheatre.discounts.models import (
-    ConcessionType,
-    Discount,
-    DiscountRequirement,
-)
+from uobtheatre.discounts.models import Discount, DiscountRequirement
 
 
 class DiscountFactory(factory.django.DjangoModelFactory):
@@ -15,16 +11,11 @@ class DiscountFactory(factory.django.DjangoModelFactory):
         model = Discount
 
 
-class ConcessionTypeFactory(factory.django.DjangoModelFactory):
-    name = factory.Faker("sentence", nb_words=2)
-
-    class Meta:
-        model = ConcessionType
-
-
 class DiscountRequirementFactory(factory.django.DjangoModelFactory):
     number = 1
-    concession_type = factory.SubFactory(ConcessionTypeFactory)
+    ticket_type = factory.SubFactory(
+        "uobtheatre.tickets.test.factories.TicketTypeFactory"
+    )
     discount = factory.SubFactory(
         "uobtheatre.discounts.test.factories.DiscountFactory"
     )

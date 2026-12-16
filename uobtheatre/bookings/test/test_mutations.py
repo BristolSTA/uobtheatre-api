@@ -22,15 +22,12 @@ from uobtheatre.bookings.test.factories import (
     ValueMiscCostFactory,
     add_ticket_to_booking,
 )
-from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
-    DiscountRequirementFactory,
-)
 from uobtheatre.payments.models import Transaction
 from uobtheatre.payments.payables import Payable
 from uobtheatre.payments.test.factories import TransactionFactory
 from uobtheatre.payments.transaction_providers import SquareOnline, SquarePOS
 from uobtheatre.productions.test.factories import PerformanceFactory
+from uobtheatre.tickets.test.factories import TicketOfferFactory
 from uobtheatre.users.models import User
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.utils.exceptions import GQLException
@@ -51,8 +48,7 @@ from uobtheatre.venues.test.factories import SeatFactory, SeatGroupFactory
             """
             tickets: [
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
             ]
             """,
@@ -60,13 +56,13 @@ from uobtheatre.venues.test.factories import SeatFactory, SeatGroupFactory
             10,
             False,
         ),
-        # Assert seat group is required for each seat booking
+        # Assert an offer is required for each new ticket
         (
             """
             performance: "UGVyZm9ybWFuY2VOb2RlOjE="
             tickets: [
                 {
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    seatId: null
                 }
             ]
             """,
@@ -89,8 +85,7 @@ from uobtheatre.venues.test.factories import SeatFactory, SeatGroupFactory
             performance: "UGVyZm9ybWFuY2VOb2RlOjE="
             tickets: [
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
             ]
             """,
@@ -104,16 +99,13 @@ from uobtheatre.venues.test.factories import SeatFactory, SeatGroupFactory
             performance: "UGVyZm9ybWFuY2VOb2RlOjE="
             tickets: [
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
             ]
             """,
@@ -127,16 +119,13 @@ from uobtheatre.venues.test.factories import SeatFactory, SeatGroupFactory
             performance: "UGVyZm9ybWFuY2VOb2RlOjE="
             tickets: [
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox",
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
                 {
-                    seatGroupId: "U2VhdEdyb3VwTm9kZTox"
-                    concessionTypeId: "Q29uY2Vzc2lvblR5cGVOb2RlOjE="
+                    offerId: "VGlja2V0T2ZmZXJOb2RlOjE="
                 }
             ],
             """,
@@ -151,15 +140,14 @@ def test_create_booking_mutation(
 ):
     performance = PerformanceFactory(id=1, capacity=performance_capacity)
     seat_group = SeatGroupFactory(id=1)
-    PerformanceSeatingFactory(
-        performance=performance,
-        seat_group=seat_group,
-        capacity=seat_group_capacity,
+    TicketOfferFactory(
+        id=1,
+        performance_seat_group=PerformanceSeatingFactory(
+            performance=performance,
+            seat_group=seat_group,
+            capacity=seat_group_capacity,
+        ),
     )
-    requirement = DiscountRequirementFactory(
-        concession_type=ConcessionTypeFactory(id=1)
-    )
-    requirement.discount.performances.set([performance])
     request = """
         mutation {
           booking(
@@ -249,13 +237,11 @@ def test_create_booking_with_too_many_tickets(
 ):
     performance = PerformanceFactory(id=1, capacity=100)
     seat_group = SeatGroupFactory(id=1)
-    PerformanceSeatingFactory(
-        performance=performance, seat_group=seat_group, capacity=100
+    offer = TicketOfferFactory(
+        performance_seat_group=PerformanceSeatingFactory(
+            performance=performance, seat_group=seat_group, capacity=100
+        )
     )
-    requirement = DiscountRequirementFactory(
-        concession_type=ConcessionTypeFactory(id=2)
-    )
-    requirement.discount.performances.set([performance])
 
     request = """
         mutation {{
@@ -263,17 +249,17 @@ def test_create_booking_with_too_many_tickets(
             input: {{
                 performance: "{0}"
                 tickets: [
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
                 ]
             }}
           ) {{
@@ -293,8 +279,7 @@ def test_create_booking_with_too_many_tickets(
         }}
     """.format(
         to_global_id("PerformanceNode", performance.id),
-        to_global_id("SeatGroupNode", seat_group.id),
-        to_global_id("ConcessionType", 2),
+        to_global_id("TicketOfferNode", offer.id),
     )
 
     gql_client.login()
@@ -592,7 +577,8 @@ def test_create_booking_with_invalid_seat_group(gql_client):
     gql_client.login()
     seat_group = SeatGroupFactory(name="Seat Group 1")
     real_seatgroup = SeatGroupFactory(name="My seat group")
-    concession_type = ConcessionTypeFactory()
+    # An offer for the seat group on another performance
+    offer = TicketOfferFactory(performance_seat_group__seat_group=seat_group)
     booking = BookingFactory(user=gql_client.user)
     PerformanceSeatingFactory(
         performance=booking.performance, seat_group=real_seatgroup, capacity=1
@@ -604,8 +590,7 @@ def test_create_booking_with_invalid_seat_group(gql_client):
                     performance: "%s"
                     tickets: [
                         {
-                            seatGroupId: "%s"
-                            concessionTypeId: "%s"
+                            offerId: "%s"
                         }
                     ]
                 }
@@ -624,8 +609,7 @@ def test_create_booking_with_invalid_seat_group(gql_client):
         }
         """ % (
         to_global_id("PerformanceNode", booking.performance.id),
-        to_global_id("SeatGroupNode", seat_group.id),
-        to_global_id("ConcessionTypeNode", concession_type.id),
+        to_global_id("TicketOfferNode", offer.id),
     )
     response = gql_client.execute(request_query)
 
@@ -655,13 +639,13 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -669,13 +653,13 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -683,13 +667,13 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -700,7 +684,7 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
@@ -708,26 +692,26 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
@@ -737,13 +721,13 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -757,24 +741,24 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
@@ -784,13 +768,13 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
@@ -798,38 +782,38 @@ def test_create_booking_with_invalid_seat_group(gql_client):
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },
             ],
             [
                 {
                     "seat_group_id": 2,
-                    "concession_type_id": 1,
+                    "offer_id": 2,
                     "seat_id": 1,
                     "id": 1,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                     "id": 2,
                 },
                 {
                     "seat_group_id": 1,
-                    "concession_type_id": 1,
+                    "offer_id": 1,
                     "seat_id": 1,
                 },  # pylint: disable=too-many-locals
             ],
@@ -842,19 +826,22 @@ def test_update_booking(
     seat_group_1 = SeatGroupFactory(id=1)
     seat_group_2 = SeatGroupFactory(id=2)
     performance = PerformanceFactory()
-    requirement_1 = DiscountRequirementFactory(
-        concession_type=ConcessionTypeFactory(id=1)
-    )
-    requirement_1.discount.performances.set([performance])
-    requirement_2 = DiscountRequirementFactory(
-        concession_type=ConcessionTypeFactory(id=2)
-    )
-    requirement_2.discount.performances.set([performance])
 
     SeatFactory(id=1)
     SeatFactory(id=2)
-    PerformanceSeatingFactory(performance=performance, seat_group=seat_group_1)
-    PerformanceSeatingFactory(performance=performance, seat_group=seat_group_2)
+    # Offer 1 is on seat group 1 and offer 2 on seat group 2
+    TicketOfferFactory(
+        id=1,
+        performance_seat_group=PerformanceSeatingFactory(
+            performance=performance, seat_group=seat_group_1, capacity=100
+        ),
+    )
+    TicketOfferFactory(
+        id=2,
+        performance_seat_group=PerformanceSeatingFactory(
+            performance=performance, seat_group=seat_group_2, capacity=100
+        ),
+    )
 
     # Create booking with current tickets
     booking = BookingFactory(
@@ -872,30 +859,22 @@ def test_update_booking(
                         {
                             id: "%s"
                             seatId: "%s"
-                            seatGroupId: "%s"
-                            concessionTypeId: "%s"
+                            offerId: "%s"
                         }
                         """ % (
                 to_global_id("TicketNode", ticket.get("id")),
                 to_global_id("SeatNode", ticket.get("seat_id")),
-                to_global_id("SeatGroupNode", ticket.get("seat_group_id")),
-                to_global_id(
-                    "ConcessionTypeNode", ticket.get("concession_type_id")
-                ),
+                to_global_id("TicketOfferNode", ticket.get("offer_id")),
             )
         else:
             query_str = """
                         {
                             seatId: "%s"
-                            seatGroupId: "%s"
-                            concessionTypeId: "%s"
+                            offerId: "%s"
                         }
                         """ % (
                 to_global_id("SeatNode", ticket.get("seat_id")),
-                to_global_id("SeatGroupNode", ticket.get("seat_group_id")),
-                to_global_id(
-                    "ConcessionTypeNode", ticket.get("concession_type_id")
-                ),
+                to_global_id("TicketOfferNode", ticket.get("offer_id")),
             )
         ticket_queries += query_str
 
@@ -990,21 +969,14 @@ def test_update_booking_with_too_many_tickets(
         status=Payable.Status.IN_PROGRESS,
     )
     seat_group = SeatGroupFactory(id=1)
-    PerformanceSeatingFactory(
-        performance=performance, seat_group=seat_group, capacity=100
+    offer = TicketOfferFactory(
+        performance_seat_group=PerformanceSeatingFactory(
+            performance=performance, seat_group=seat_group, capacity=100
+        )
     )
-    requirement = DiscountRequirementFactory()
-    requirement.discount.performances.set([performance])
-    concession_type = requirement.concession_type
-    TicketFactory(
-        booking=booking, seat_group=seat_group, concession_type=concession_type
-    )  # 3 exisiting tickets
-    TicketFactory(
-        booking=booking, seat_group=seat_group, concession_type=concession_type
-    )
-    TicketFactory(
-        booking=booking, seat_group=seat_group, concession_type=concession_type
-    )
+    TicketFactory(booking=booking, offer=offer)  # 3 exisiting tickets
+    TicketFactory(booking=booking, offer=offer)
+    TicketFactory(booking=booking, offer=offer)
 
     request = """
         mutation {{
@@ -1012,17 +984,17 @@ def test_update_booking_with_too_many_tickets(
             input: {{
                 id: "{0}"
                 tickets: [
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
-                    {{seatGroupId: "{1}", concessionTypeId: "{2}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
+                    {{offerId: "{1}"}},
                 ]
             }}
           ) {{
@@ -1037,8 +1009,7 @@ def test_update_booking_with_too_many_tickets(
         }}
     """.format(
         to_global_id("BookingNode", booking.id),
-        to_global_id("SeatGroupNode", seat_group.id),
-        to_global_id("ConcessionType", concession_type.id),
+        to_global_id("TicketOfferNode", offer.id),
     )
 
     if with_boxoffice_perms:
@@ -1322,7 +1293,8 @@ def test_update_booking_without_permission(gql_client):
 @pytest.mark.django_db
 def test_update_booking_capacity_error(gql_client):
     seat_group = SeatGroupFactory(name="Seat Group 1")
-    concession_type = ConcessionTypeFactory()
+    # An offer for the seat group on another performance
+    offer = TicketOfferFactory(performance_seat_group__seat_group=seat_group)
     booking = BookingFactory(
         user=gql_client.login().user, status=Payable.Status.IN_PROGRESS
     )
@@ -1333,8 +1305,7 @@ def test_update_booking_capacity_error(gql_client):
                     id: "%s"
                     tickets: [
                     {
-                        seatGroupId: "%s"
-                        concessionTypeId: "%s"
+                        offerId: "%s"
                     }
                     ]
                 }
@@ -1353,8 +1324,7 @@ def test_update_booking_capacity_error(gql_client):
         }
         """ % (
         to_global_id("BookingNode", booking.id),
-        to_global_id("SeatGroupNode", seat_group.id),
-        to_global_id("ConcessionTypeNode", concession_type.id),
+        to_global_id("TicketOfferNode", offer.id),
     )
 
     with patch(
@@ -1381,7 +1351,8 @@ def test_update_booking_capacity_error(gql_client):
 @pytest.mark.django_db
 def test_update_paid_booking_fails(gql_client):
     seat_group = SeatGroupFactory()
-    concession_type = ConcessionTypeFactory()
+    # An offer for the seat group on another performance
+    offer = TicketOfferFactory(performance_seat_group__seat_group=seat_group)
     booking = BookingFactory(
         user=gql_client.login().user, status=Payable.Status.PAID
     )
@@ -1392,8 +1363,7 @@ def test_update_paid_booking_fails(gql_client):
                     id: "%s"
                     tickets: [
                     {
-                        seatGroupId: "%s"
-                        concessionTypeId: "%s"
+                        offerId: "%s"
                     }
                     ]
                 }
@@ -1408,8 +1378,7 @@ def test_update_paid_booking_fails(gql_client):
         }
         """ % (
         to_global_id("BookingNode", booking.id),
-        to_global_id("SeatGroupNode", seat_group.id),
-        to_global_id("ConcessionTypeNode", concession_type.id),
+        to_global_id("TicketOfferNode", offer.id),
     )
 
     with patch(
@@ -3059,3 +3028,100 @@ def test_check_in_booking_hides_whether_reference_exists(gql_client):
     assert real["data"]["checkInBooking"]["errors"] == [
         {"message": "This booking does not exist for the given performance."}
     ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "access_code, success",
+    [(None, False), ("wrong", False), ("presale", True)],
+)
+def test_create_booking_with_access_code(gql_client, access_code, success):
+    offer = TicketOfferFactory(
+        price=850,
+        ticket_type__name="Presale",
+        ticket_type__access_code="Presale",
+        performance_seat_group__capacity=10,
+        performance_seat_group__performance__capacity=10,
+    )
+    access_code_input = (
+        f'accessCode: "{access_code}"' if access_code is not None else ""
+    )
+    request = """
+        mutation {
+          booking(
+            input: {
+              performance: "%s"
+              %s
+              tickets: [{ offerId: "%s" }]
+            }
+          ) {
+            success
+            booking {
+              tickets {
+                price
+              }
+            }
+            errors {
+              ... on FieldError {
+                message
+                field
+              }
+            }
+          }
+        }
+    """ % (
+        to_global_id("PerformanceNode", offer.performance.id),
+        access_code_input,
+        to_global_id("TicketOfferNode", offer.id),
+    )
+
+    response = gql_client.login().execute(request)
+
+    assert response["data"]["booking"]["success"] is success
+    if success:
+        assert response["data"]["booking"]["booking"]["tickets"] == [
+            {"price": 850}
+        ]
+    else:
+        assert response["data"]["booking"]["errors"] == [
+            {
+                "message": "A valid access code is required to book Presale tickets",
+                "field": "tickets",
+            }
+        ]
+
+
+@pytest.mark.django_db
+def test_create_booking_ticket_without_offer(gql_client):
+    performance = PerformanceFactory(capacity=10)
+    PerformanceSeatingFactory(performance=performance, capacity=10)
+    request = """
+        mutation {
+          booking(
+            input: {
+              performance: "%s"
+              tickets: [{ seatId: null }]
+            }
+          ) {
+            success
+            errors {
+              ... on FieldError {
+                message
+                field
+              }
+            }
+          }
+        }
+    """ % to_global_id("PerformanceNode", performance.id)
+
+    response = gql_client.login().execute(request)
+
+    assert response["data"]["booking"] == {
+        "success": False,
+        "errors": [
+            {
+                "message": "An offer must be provided for new tickets",
+                "field": "tickets",
+            }
+        ],
+    }

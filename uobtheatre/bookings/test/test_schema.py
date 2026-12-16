@@ -17,7 +17,6 @@ from uobtheatre.bookings.test.factories import (
     ValueMiscCostFactory,
 )
 from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
     DiscountFactory,
     DiscountRequirementFactory,
 )
@@ -25,6 +24,10 @@ from uobtheatre.payments.payables import Payable
 from uobtheatre.productions.test.factories import (
     PerformanceFactory,
     ProductionFactory,
+)
+from uobtheatre.tickets.test.factories import (
+    TicketOfferFactory,
+    TicketTypeFactory,
 )
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.venues.test.factories import SeatGroupFactory
@@ -62,9 +65,13 @@ def test_tickets_schema(gql_client):
                         booking {
                           id
                         }
-                        concessionType {
+                        ticketType {
                           id
                         }
+                        offer {
+                          id
+                        }
+                        price
                       }
                     }
                   }
@@ -117,12 +124,19 @@ def test_tickets_schema(gql_client):
                                                             ticket.booking.id,
                                                         )
                                                     },
-                                                    "concessionType": {
+                                                    "ticketType": {
                                                         "id": to_global_id(
-                                                            "ConcessionTypeNode",
-                                                            ticket.concession_type.id,
+                                                            "TicketTypeNode",
+                                                            ticket.offer.ticket_type.id,
                                                         )
                                                     },
+                                                    "offer": {
+                                                        "id": to_global_id(
+                                                            "TicketOfferNode",
+                                                            ticket.offer.id,
+                                                        )
+                                                    },
+                                                    "price": ticket.price,
                                                 }
                                                 for ticket in tickets
                                             ],
@@ -339,66 +353,68 @@ def test_bookings_price_break_down(
 ):  # pylint: disable=too-many-locals
     booking = BookingFactory()
 
-    # Create 3 tickets with the same seat group and concession type
-    seat_group_1 = SeatGroupFactory()
-    psg_1 = PerformanceSeatingFactory(
-        performance=booking.performance, seat_group=seat_group_1
+    # Create 3 tickets with the same seat group and ticket type
+    ticket_type_1 = TicketTypeFactory(
+        production=booking.performance.production
     )
-    concession_type_1 = ConcessionTypeFactory()
-    _ = [
-        TicketFactory(
-            seat_group=seat_group_1,
-            concession_type=concession_type_1,
-            booking=booking,
-        )
-        for _ in range(3)
-    ]
-
-    # Create 2 with the same seat group but a different concession type
-    concession_type_2 = ConcessionTypeFactory()
-    _ = [
-        TicketFactory(
-            seat_group=seat_group_1,
-            concession_type=concession_type_2,
-            booking=booking,
-        )
-        for _ in range(2)
-    ]
-
-    # Create 2 with the same concession but a different seat groups
-    seat_group_2 = SeatGroupFactory()
-    psg_2 = PerformanceSeatingFactory(
-        performance=booking.performance, seat_group=seat_group_2
+    ticket_type_2 = TicketTypeFactory(
+        production=booking.performance.production
     )
-    _ = [
-        TicketFactory(
-            seat_group=seat_group_2,
-            concession_type=concession_type_1,
-            booking=booking,
-        )
-        for _ in range(2)
-    ]
+    psg_1 = PerformanceSeatingFactory(performance=booking.performance)
+    psg_2 = PerformanceSeatingFactory(performance=booking.performance)
+    offer_1 = TicketOfferFactory(
+        performance_seat_group=psg_1, ticket_type=ticket_type_1, price=1000
+    )
+    _ = [TicketFactory(booking=booking, offer=offer_1) for _ in range(3)]
 
-    expected_ticket_groups = [
-        {
-            "seat_group": seat_group_1,
-            "concession_type": concession_type_1,
-            "number": 3,
-            "price": psg_1.price,
-        },
-        {
-            "seat_group": seat_group_1,
-            "concession_type": concession_type_2,
-            "number": 2,
-            "price": psg_1.price,
-        },
-        {
-            "seat_group": seat_group_2,
-            "concession_type": concession_type_1,
-            "number": 2,
-            "price": psg_2.price,
-        },
-    ]
+    # Create 2 with the same seat group but a different ticket type
+    offer_2 = TicketOfferFactory(
+        performance_seat_group=psg_1, ticket_type=ticket_type_2, price=600
+    )
+    _ = [TicketFactory(booking=booking, offer=offer_2) for _ in range(2)]
+
+    # Create 2 with the same ticket type but a different seat group
+    offer_3 = TicketOfferFactory(
+        performance_seat_group=psg_2, ticket_type=ticket_type_1, price=1500
+    )
+    _ = [TicketFactory(booking=booking, offer=offer_3) for _ in range(2)]
+
+    # Create 1 with the same seat group and type, but booked at an old price
+    TicketFactory(booking=booking, offer=offer_3, price=1200)
+
+    expected_ticket_groups = sorted(
+        [
+            {
+                "seat_group": psg_1.seat_group,
+                "ticket_type": ticket_type_1,
+                "number": 3,
+                "price": 1000,
+            },
+            {
+                "seat_group": psg_1.seat_group,
+                "ticket_type": ticket_type_2,
+                "number": 2,
+                "price": 600,
+            },
+            {
+                "seat_group": psg_2.seat_group,
+                "ticket_type": ticket_type_1,
+                "number": 1,
+                "price": 1200,
+            },
+            {
+                "seat_group": psg_2.seat_group,
+                "ticket_type": ticket_type_1,
+                "number": 2,
+                "price": 1500,
+            },
+        ],
+        key=lambda group: (
+            group["seat_group"].id,
+            group["ticket_type"].id,
+            group["price"],
+        ),
+    )
 
     # Add in some misc costs
     value_misc_costs = [ValueMiscCostFactory() for _ in range(2)]
@@ -435,7 +451,7 @@ def test_bookings_price_break_down(
                       seatGroup {
                         id
                       }
-                      concessionType {
+                      ticketType {
                         id
                       }
                     }
@@ -471,10 +487,10 @@ def test_bookings_price_break_down(
                     ticket_group["seat_group"].id,
                 ),
             },
-            "concessionType": {
+            "ticketType": {
                 "id": to_global_id(
-                    "ConcessionTypeNode",
-                    ticket_group["concession_type"].id,
+                    "TicketTypeNode",
+                    ticket_group["ticket_type"].id,
                 ),
             },
             "totalPrice": ticket_group["number"] * ticket_group["price"],
@@ -529,7 +545,7 @@ def test_discounts_node(gql_client):
                         discount {
                           id
                         }
-                        concessionType {
+                        ticketType {
                           id
                         }
                       }
@@ -579,10 +595,10 @@ def test_discounts_node(gql_client):
                                                             requirement.discount.id,
                                                         )
                                                     },
-                                                    "concessionType": {
+                                                    "ticketType": {
                                                         "id": to_global_id(
-                                                            "ConcessionTypeNode",
-                                                            requirement.concession_type.id,
+                                                            "TicketTypeNode",
+                                                            requirement.ticket_type.id,
                                                         )
                                                     },
                                                 }

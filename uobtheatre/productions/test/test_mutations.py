@@ -1416,7 +1416,7 @@ def test_delete_performance_mutation(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "price,fails",
+    "capacity,fails",
     [
         (
             0,
@@ -1426,7 +1426,7 @@ def test_delete_performance_mutation(
         (-10, True),
     ],
 )
-def test_performance_seat_group_mutation_create(gql_client, price, fails):
+def test_performance_seat_group_mutation_create(gql_client, capacity, fails):
     sg_gid = to_global_id("SeatGroupNode", SeatGroupFactory().id)
     performance_gid = to_global_id("PerformanceNode", PerformanceFactory().id)
     request = """
@@ -1435,7 +1435,7 @@ def test_performance_seat_group_mutation_create(gql_client, price, fails):
             input: {
                 seatGroup: "%s"
                 performance: "%s"
-                price: %s
+                capacity: %s
              }
           ) {
             success
@@ -1460,7 +1460,7 @@ def test_performance_seat_group_mutation_create(gql_client, price, fails):
     """ % (
         sg_gid,
         performance_gid,
-        price,
+        capacity,
     )
 
     with patch.object(
@@ -1490,7 +1490,7 @@ def test_performance_seat_group_mutation_create_no_performance(gql_client):
           performanceSeatGroup(
             input: {
                 seatGroup: "%s"
-                price: 1000
+                capacity: 1000
              }
           ) {
             success
@@ -1513,18 +1513,18 @@ def test_performance_seat_group_mutation_create_no_performance(gql_client):
 
 @pytest.mark.django_db
 def test_performance_seat_group_mutation_update(gql_client):
-    psg = PerformanceSeatingFactory(price=500)
+    psg = PerformanceSeatingFactory(capacity=500)
     request = """
         mutation {
           performanceSeatGroup(
             input: {
                 id: "%s"
-                price: 1000
+                capacity: 1000
              }
           ) {
             success
             performanceSeatGroup {
-                price
+                capacity
             }
          }
         }
@@ -1539,7 +1539,7 @@ def test_performance_seat_group_mutation_update(gql_client):
         assert response["data"]["performanceSeatGroup"]["success"] is True
         assert response["data"]["performanceSeatGroup"][
             "performanceSeatGroup"
-        ] == {"price": 1000}
+        ] == {"capacity": 1000}
 
 
 @pytest.mark.django_db

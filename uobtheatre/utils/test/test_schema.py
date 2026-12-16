@@ -9,15 +9,12 @@ from uobtheatre.bookings.test.factories import (
     BookingFactory,
     PerformanceSeatingFactory,
 )
-from uobtheatre.discounts.test.factories import (
-    ConcessionTypeFactory,
-    DiscountRequirementFactory,
-)
 from uobtheatre.productions.models import Production
 from uobtheatre.productions.test.factories import (
     PerformanceFactory,
     ProductionFactory,
 )
+from uobtheatre.tickets.test.factories import TicketOfferFactory
 from uobtheatre.users.test.factories import UserFactory
 from uobtheatre.utils.exceptions import AuthorizationException
 from uobtheatre.utils.schema import (
@@ -78,10 +75,7 @@ def test_auth_required_mixin(gql_client):
 @pytest.mark.django_db
 def test_id_input_field_parse_value(gql_client):
     performance = PerformanceFactory()
-    psg = PerformanceSeatingFactory(performance=performance)
-    concession = ConcessionTypeFactory()
-    requirement = DiscountRequirementFactory(concession_type=concession)
-    requirement.discount.performances.set([performance])
+    offer = TicketOfferFactory(performance_seat_group__performance=performance)
 
     with patch(
         "uobtheatre.productions.abilities.BookForPerformance.user_has_for",
@@ -89,9 +83,9 @@ def test_id_input_field_parse_value(gql_client):
     ):
         gql_client.login().execute(
             """
-            mutation($id: ID!, $sgId: IdInputField!, $ctId: IdInputField!) {
+            mutation($id: ID!, $offerId: IdInputField!) {
                 booking(
-                    input: {performance: $id, tickets: [{seatGroupId: $sgId, concessionTypeId: $ctId}]}
+                    input: {performance: $id, tickets: [{offerId: $offerId}]}
                 ) {
                     booking {
                     id
@@ -109,8 +103,7 @@ def test_id_input_field_parse_value(gql_client):
             """,
             variable_values={
                 "id": to_global_id("PerformanceNode", performance.id),
-                "sgId": to_global_id("SeatGroup", psg.seat_group.id),
-                "ctId": to_global_id("ConcessionType", concession.id),
+                "offerId": to_global_id("TicketOfferNode", offer.id),
             },
         )
 
