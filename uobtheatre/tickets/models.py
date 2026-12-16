@@ -224,10 +224,7 @@ class TicketOffer(models.Model):
         return True
 
     def is_on_sale(self, now: Optional[datetime.datetime] = None) -> bool:
-        return (
-            self.has_opened(now)
-            and not self.is_exhausted(now)
-        )
+        return self.has_opened(now) and not self.is_exhausted(now)
 
     def status(self, now: Optional[datetime.datetime] = None) -> str:
         """The current status of the offer, for display to users"""

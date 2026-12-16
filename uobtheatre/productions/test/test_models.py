@@ -694,7 +694,7 @@ def test_performance_min_price_only_public_available_offers():
     psg = PerformanceSeatingFactory(performance=performance)
     TicketOfferFactory(performance_seat_group=psg, price=1000)
 
-    # Staff only, code locked and off sale offers are ignored
+    # Staff only, code locked and off sale & not yet on sale are ignored
     TicketOfferFactory(
         performance_seat_group=psg,
         price=100,
@@ -714,15 +714,13 @@ def test_performance_min_price_only_public_available_offers():
         price=300,
         off_sale_at=timezone.now() - timedelta(hours=1),
     )
-
-    # Offers which are not on sale yet are included
     TicketOfferFactory(
         performance_seat_group=psg,
         price=500,
         on_sale_at=timezone.now() + timedelta(days=1),
     )
 
-    assert performance.min_seat_price() == 500
+    assert performance.min_seat_price() == 1000
 
 
 @pytest.mark.django_db

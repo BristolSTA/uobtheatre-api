@@ -142,7 +142,7 @@ class DiscountRequirement(models.Model):
 
     A discount requirement only maps to a single ticket type. For a discount
     to require multiple ticket types, it must have multiple requirements.
-    
+
     If multiple requirements are set, they must all be met.
 
     For example:

@@ -20,6 +20,7 @@ from uobtheatre.utils.schema import (
     SafeFormMutation,
 )
 
+
 class TicketTypeMutation(SafeFormMutation, AuthRequiredMixin):
     """Create or update a ticket type"""
 
