@@ -72,7 +72,7 @@ css_inline==0.22.1
 requests==2.34.2
 
 #=== Timezones ===#
-timezonefinder==9.0.0
+timezonefinder==9.2.0
 pytz==2026.6
 types-pytz==2026.6.0.20261202
 
