@@ -1,4 +1,7 @@
+import secrets
+
 import graphene
+from django.conf import settings
 from graphql_relay.node.node import to_global_id
 
 from uobtheatre.graphql_auth import mutations, queries
@@ -78,9 +81,64 @@ class TurnstileMixin(graphene.Mutation):
         return super().mutate(root, info, **inputs)
 
 
+class TurnstileWithBypassMixin(TurnstileMixin):
+    """
+    Mixin to add a bypass token for testing purposes.
+    """
+
+    @classmethod
+    def Field(cls, *args, **kwargs):
+        cls._meta.arguments.update(
+            {"turnstile_bypass_token": graphene.String(required=False)}
+        )
+        return super().Field(*args, **kwargs)
+
+    @classmethod
+    def mutate(cls, root, info, **inputs):
+        """
+        Intercepts the mutation to validate the turnstile token before proceeding.
+        """
+        # Always remove the bypass token, so the wrapped mutation never sees it
+        bypass_token = inputs.pop("turnstile_bypass_token", None)
+        expected_token = settings.TURNSTILE_BYPASS_TOKEN
+        # A blank or unset setting disables the bypass entirely
+        if (
+            bypass_token
+            and expected_token
+            and secrets.compare_digest(
+                bypass_token.encode(), expected_token.encode()
+            )
+        ):
+            inputs.pop("turnstile_token", None)
+            return super(TurnstileMixin, cls).mutate(root, info, **inputs)
+        return super().mutate(root, info, **inputs)
+
+
 class RegisterTurnstile(TurnstileMixin, mutations.Register):
     """
     Registers a new user with Turnstile verification.
+    """
+
+
+class LoginTurnstile(TurnstileWithBypassMixin, mutations.ObtainJSONWebToken):
+    """
+    Logs in a user with Turnstile verification.
+    """
+
+
+class SendPasswordResetTurnstile(
+    TurnstileMixin, mutations.SendPasswordResetEmail
+):
+    """
+    Sends a password reset email with Turnstile verification.
+    """
+
+
+class ResendActivationEmailTurnstile(
+    TurnstileMixin, mutations.ResendActivationEmail
+):
+    """
+    Resends an activation email with Turnstile verification.
     """
 
 
@@ -92,8 +150,8 @@ class AuthMutation(graphene.ObjectType):
 
     register = RegisterTurnstile.Field()
     verify_account = mutations.VerifyAccount.Field()
-    resend_activation_email = mutations.ResendActivationEmail.Field()
-    send_password_reset_email = mutations.SendPasswordResetEmail.Field()
+    resend_activation_email = ResendActivationEmailTurnstile.Field()
+    send_password_reset_email = SendPasswordResetTurnstile.Field()
     password_reset = mutations.PasswordReset.Field()
     password_set = (
         mutations.PasswordSet.Field()
@@ -110,7 +168,7 @@ class AuthMutation(graphene.ObjectType):
     remove_secondary_email = mutations.RemoveSecondaryEmail.Field()
 
     # django-graphql-jwt inheritances
-    login = mutations.ObtainJSONWebToken.Field()
+    login = LoginTurnstile.Field()
     verify_token = mutations.VerifyToken.Field()
     refresh_token = mutations.RefreshToken.Field()
     revoke_token = mutations.RevokeToken.Field()

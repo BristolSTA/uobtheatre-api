@@ -77,7 +77,7 @@ def validate(turnstile_response: str) -> SiteVerifyResponse:
         secret=settings.TURNSTILE_SECRET, response=turnstile_response
     )
     try:
-        resp = requests.post(url, data=request.model_dump(), timeout=30)
+        resp = requests.post(url, data=request.model_dump(), timeout=5)
         if resp.status_code != 200:
             model = SiteVerifyResponse(success=False, hostname=None)
             model.error_codes.extend(
