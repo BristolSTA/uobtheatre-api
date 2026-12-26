@@ -6,4 +6,4 @@ class GraphQLAuthConfig(AppConfig):
     verbose_name = "GraphQL Auth"
 
     def ready(self):
-        from . import signals
+        from . import refresh_tokens, signals
