@@ -324,7 +324,8 @@ GRAPHQL_JWT = {
     "JWT_VERIFY_EXPIRATION": True,
     "JWT_LONG_RUNNING_REFRESH_TOKEN": True,
     "JWT_EXPIRATION_DELTA": timedelta(minutes=5),
-    "JWT_REFRESH_EXPIRATION_DELTA": timedelta(days=365),
+    "JWT_REFRESH_EXPIRATION_DELTA": timedelta(days=30),
+    "JWT_GET_REFRESH_TOKEN_HANDLER": "uobtheatre.graphql_auth.refresh_tokens.get_active_refresh_token",
 }
 
 GRAPHENE = {
