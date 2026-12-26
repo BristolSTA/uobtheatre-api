@@ -6,18 +6,12 @@ type Query {
     after: String
     first: Int
     last: Int
-    message: String
     active: Boolean
-    indefiniteOverride: Boolean
-    displayStart: DateTime
-    eventStart: DateTime
-    eventEnd: DateTime
-    user: String
     type: SiteMessagesMessageTypeChoices
     dismissalPolicy: SiteMessagesMessageDismissalPolicyChoices
     displayLocation: SiteMessagesMessageDisplayLocationChoices
-    title: String
     id: ID
+    displayStart: DateTime
     displayStart_Gte: DateTime
     displayStart_Lte: DateTime
     start: DateTime
@@ -250,7 +244,6 @@ type SiteMessageNode implements Node {
   title: String
   eventDuration: Int
   toDisplay: Boolean
-  creator: ExtendedUserNode
 }
 
 """An object with an ID"""
@@ -303,6 +296,129 @@ enum SiteMessagesMessageDisplayLocationChoices {
 
   """Production Creation/Edit Modal"""
   PRODUCTION_CREATION_MODAL
+}
+
+"""
+Input field used for global ID in mutation.
+
+When accepting a global id in a mutation (local ids should never be used)
+this Field should be used. The value received by the mutate function will
+then contain the local id (integer value).
+"""
+scalar IdInputField
+
+type ImageNode implements Node {
+  """The ID of the object"""
+  id: ID!
+  altText: String
+  url: String
+}
+
+"""Graphql object for square device"""
+type SquarePaymentDevice {
+  id: String
+  name: String
+  code: String
+  deviceId: String
+  locationId: String
+  productType: String
+  status: String
+}
+
+"""An enumeration."""
+enum PaymentProvider {
+  CASH
+  CARD
+  SQUARE_POS
+  SQUARE_ONLINE
+}
+
+type MiscCostNodeConnection {
+  """Pagination data for this connection."""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection."""
+  edges: [MiscCostNodeEdge]!
+}
+
+"""A Relay edge containing a `MiscCostNode` and its cursor."""
+type MiscCostNodeEdge {
+  """The item at the end of the edge"""
+  node: MiscCostNode
+
+  """A cursor for use in pagination"""
+  cursor: String!
+}
+
+type MiscCostNode implements Node {
+  """The ID of the object"""
+  id: ID!
+  name: String!
+  description: String
+  percentage: Float
+  value: Float
+}
+
+type BookingNodeConnection {
+  """Pagination data for this connection."""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection."""
+  edges: [BookingNodeEdge]!
+}
+
+"""A Relay edge containing a `BookingNode` and its cursor."""
+type BookingNodeEdge {
+  """The item at the end of the edge"""
+  node: BookingNode
+
+  """A cursor for use in pagination"""
+  cursor: String!
+}
+
+type BookingNode implements Node {
+  """The ID of the object"""
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  status: BookingsBookingStatusChoices!
+  user: ExtendedUserNode!
+  creator: ExtendedUserNode!
+  reference: String!
+  performance: PerformanceNode!
+  adminDiscountPercentage: Float!
+  accessibilityInfo: String
+  accessibilityInfoUpdatedAt: DateTime
+  previousAccessibilityInfo: String
+  expiresAt: DateTime!
+  tickets: [TicketNode!]!
+  priceBreakdown: PriceBreakdownNode
+  transactions(offset: Int, before: String, after: String, first: Int, last: Int, type: PaymentsTransactionTypeChoices, provider: String, createdAt: DateTime, id: ID): TransactionNodeConnection
+  expired: Boolean!
+  salesBreakdown: SalesBreakdownNode
+
+  """
+  Whether the user can modify the accessibility information of this booking
+  """
+  canModifyAccessibility: Boolean!
+}
+
+"""An enumeration."""
+enum BookingsBookingStatusChoices {
+  """In Progress"""
+  IN_PROGRESS
+
+  """Cancelled"""
+  CANCELLED
+
+  """Paid"""
+  PAID
+
+  """Refund Processing"""
+  REFUND_PROCESSING
+
+  """Refunded"""
+  REFUNDED
 }
 
 """Extends user node to add additional properties."""
@@ -414,18 +530,12 @@ type ExtendedUserNode {
     after: String
     first: Int
     last: Int
-    message: String
     active: Boolean
-    indefiniteOverride: Boolean
-    displayStart: DateTime
-    eventStart: DateTime
-    eventEnd: DateTime
-    user: String
     type: SiteMessagesMessageTypeChoices
     dismissalPolicy: SiteMessagesMessageDismissalPolicyChoices
     displayLocation: SiteMessagesMessageDisplayLocationChoices
-    title: String
     id: ID
+    displayStart: DateTime
     displayStart_Gte: DateTime
     displayStart_Lte: DateTime
     start: DateTime
@@ -444,68 +554,6 @@ type ExtendedUserNode {
   verified: Boolean
   secondaryEmail: String
   permissions: [String]
-}
-
-type BookingNodeConnection {
-  """Pagination data for this connection."""
-  pageInfo: PageInfo!
-
-  """Contains the nodes in this connection."""
-  edges: [BookingNodeEdge]!
-}
-
-"""A Relay edge containing a `BookingNode` and its cursor."""
-type BookingNodeEdge {
-  """The item at the end of the edge"""
-  node: BookingNode
-
-  """A cursor for use in pagination"""
-  cursor: String!
-}
-
-type BookingNode implements Node {
-  """The ID of the object"""
-  id: ID!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  status: BookingsBookingStatusChoices!
-  user: ExtendedUserNode!
-  creator: ExtendedUserNode!
-  reference: String!
-  performance: PerformanceNode!
-  adminDiscountPercentage: Float!
-  accessibilityInfo: String
-  accessibilityInfoUpdatedAt: DateTime
-  previousAccessibilityInfo: String
-  expiresAt: DateTime!
-  tickets: [TicketNode!]!
-  priceBreakdown: PriceBreakdownNode
-  transactions(offset: Int, before: String, after: String, first: Int, last: Int, type: PaymentsTransactionTypeChoices, provider: String, createdAt: DateTime, id: ID): TransactionNodeConnection
-  expired: Boolean!
-  salesBreakdown: SalesBreakdownNode
-
-  """
-  Whether the user can modify the accessibility information of this booking
-  """
-  canModifyAccessibility: Boolean!
-}
-
-"""An enumeration."""
-enum BookingsBookingStatusChoices {
-  """In Progress"""
-  IN_PROGRESS
-
-  """Cancelled"""
-  CANCELLED
-
-  """Paid"""
-  PAID
-
-  """Refund Processing"""
-  REFUND_PROCESSING
-
-  """Refunded"""
-  REFUNDED
 }
 
 type PerformanceNode implements Node {
@@ -804,13 +852,6 @@ type AddressNode implements Node {
 
   """The ID of the object"""
   id: ID!
-}
-
-type ImageNode implements Node {
-  """The ID of the object"""
-  id: ID!
-  altText: String
-  url: String
 }
 
 type SeatGroupNodeConnection {
@@ -1250,15 +1291,6 @@ type PriceBreakdownTicketNode {
   totalPrice: Int!
 }
 
-type MiscCostNode implements Node {
-  """The ID of the object"""
-  id: ID!
-  name: String!
-  description: String
-  percentage: Float
-  value: Float
-}
-
 type TransactionNodeConnection {
   """Pagination data for this connection."""
   pageInfo: PageInfo!
@@ -1338,51 +1370,6 @@ enum PaymentsTransactionProviderNameChoices {
 }
 
 union PayObjectUnion = BookingNode
-
-"""
-Input field used for global ID in mutation.
-
-When accepting a global id in a mutation (local ids should never be used)
-this Field should be used. The value received by the mutate function will
-then contain the local id (integer value).
-"""
-scalar IdInputField
-
-"""Graphql object for square device"""
-type SquarePaymentDevice {
-  id: String
-  name: String
-  code: String
-  deviceId: String
-  locationId: String
-  productType: String
-  status: String
-}
-
-"""An enumeration."""
-enum PaymentProvider {
-  CASH
-  CARD
-  SQUARE_POS
-  SQUARE_ONLINE
-}
-
-type MiscCostNodeConnection {
-  """Pagination data for this connection."""
-  pageInfo: PageInfo!
-
-  """Contains the nodes in this connection."""
-  edges: [MiscCostNodeEdge]!
-}
-
-"""A Relay edge containing a `MiscCostNode` and its cursor."""
-type MiscCostNodeEdge {
-  """The item at the end of the edge"""
-  node: MiscCostNode
-
-  """A cursor for use in pagination"""
-  cursor: String!
-}
 
 type SocietyNodeConnection {
   """Pagination data for this connection."""
@@ -2255,18 +2242,12 @@ type UserNode implements Node {
     after: String
     first: Int
     last: Int
-    message: String
     active: Boolean
-    indefiniteOverride: Boolean
-    displayStart: DateTime
-    eventStart: DateTime
-    eventEnd: DateTime
-    user: String
     type: SiteMessagesMessageTypeChoices
     dismissalPolicy: SiteMessagesMessageDismissalPolicyChoices
     displayLocation: SiteMessagesMessageDisplayLocationChoices
-    title: String
     id: ID
+    displayStart: DateTime
     displayStart_Gte: DateTime
     displayStart_Lte: DateTime
     start: DateTime
