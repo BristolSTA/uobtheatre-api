@@ -136,7 +136,12 @@ class SiteMessageFilterSet(FilterSet):
 
     class Meta:
         model = Message
-        fields = "__all__"
+        fields = (
+            "active",
+            "type",
+            "dismissal_policy",
+            "display_location",
+        )
 
     order_by = SiteMessageByMethodOrderingFilter()
 
@@ -146,19 +151,11 @@ class SiteMessageNode(DjangoObjectType):
 
     to_display = graphene.Boolean()
 
-    creator = graphene.Field(ExtendedUserNode)
-
     def resolve_event_duration(self, info):
         return self.duration.total_seconds() // 60
 
     def resolve_to_display(self, info):
         return self.to_display
-
-    def resolve_creator(self, info):
-        # Creators are staff: hide their details from the public
-        if not info.context.user.has_perm("site_messages.change_message"):
-            return None
-        return self.user
 
     class Meta:
         model = Message
@@ -173,7 +170,6 @@ class SiteMessageNode(DjangoObjectType):
             "event_start",
             "event_end",
             "type",
-            "creator",
             "dismissal_policy",
             "event_duration",
             "to_display",
